@@ -1,0 +1,83 @@
+import { useState, type ReactNode } from 'react';
+import { api } from './api';
+import { Avatar, size } from './ui';
+import { REACTIONS } from '../../server/shared';
+import type { Attachment, Boot, Me, Message } from './types';
+
+function rich(text: string, nick: string): ReactNode[] {
+  return text.split(/(https?:\/\/[^\s<]+|@[\p{L}\p{N}_.\-]+)/u).map((p, i) =>
+    /^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p}</a>
+      : p.startsWith('@') ? <mark key={i} className={p.slice(1).toLowerCase() === nick.toLowerCase() ? 'me' : ''}>{p}</mark> : p);
+}
+function File({ a, saver }: { a: Attachment; saver: boolean }) {
+  const [show, setShow] = useState(!saver);
+  const url = `/api/files/${a.id}`;
+  const dl = <a className="dl" href={url + '?download=1'}>⬇️ {a.filename} <small>({size(a.size)})</small></a>;
+  if (a.category === 'document') return dl;
+  if (!show) return <button onClick={() => setShow(true)}>Afficher {a.filename} ({size(a.size)})</button>;
+  return (
+    <figure>
+      {a.category === 'image' || a.category === 'gif' ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={a.filename} loading="lazy" /></a>
+        : a.category === 'video' ? <video src={url} controls preload="metadata" playsInline />
+        : <audio src={url} controls preload="none" />}
+      {dl}
+    </figure>
+  );
+}
+
+type Props = {
+  m: Message; me: Me; boot: Boot; online: boolean; hidden: boolean; read: boolean; isDm: boolean;
+  onReply: () => void; onDm: () => void; onChange: (m: Message) => void; onError: (e: unknown) => void;
+};
+export default function MessageItem({ m, me, boot, online, hidden, read, isDm, onReply, onDm, onChange, onError }: Props) {
+  const [menu, setMenu] = useState(false);
+  const [edit, setEdit] = useState<string | null>(null);
+  const [reveal, setReveal] = useState(false);
+  const who = boot.members.find((x) => x.id === m.user_id);
+  const mine = m.user_id === me.id;
+  const can = me.permissions;
+  const act = (p: Promise<Message | unknown>, apply = true) => p.then((x) => { if (apply) onChange(x as Message); setMenu(false); }).catch(onError);
+  const react = (emoji: string) => act(api(`/messages/${m.id}/reactions`, 'POST', { emoji }));
+
+  if (hidden && !reveal) return <div className="msg"><button className="link" onClick={() => setReveal(true)}>Message d’un membre en sourdine — afficher</button></div>;
+  return (
+    <article className={'msg' + (mine ? ' mine' : '')}>
+      <button className="plain" onClick={mine ? undefined : onDm} aria-label={mine ? 'Moi' : `Écrire à ${who?.nickname}`}><Avatar m={who} expression={m.expression} online={online} /></button>
+      <div className="bubble">
+        <header><b style={{ color: who?.color }}>{who?.nickname || 'Ancien membre'}</b>
+          <time>{new Date(m.created_at).toLocaleString('fr', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>
+          {m.pinned_at && <span title="Épinglé">📌</span>}
+          {!m.deleted_at && <button className="more" onClick={() => setMenu(!menu)} aria-label="Actions du message" aria-expanded={menu}>⋯</button>}
+        </header>
+        {m.quote && <blockquote><b>{boot.members.find((x) => x.id === m.quote!.userId)?.nickname}</b> {m.quote.body ?? 'message supprimé'}</blockquote>}
+        {m.deleted_at ? <p className="muted"><i>Message supprimé</i></p> : edit !== null ? (
+          <form onSubmit={(e) => { e.preventDefault(); act(api(`/messages/${m.id}`, 'PATCH', { body: edit })).then(() => setEdit(null)); }}>
+            <textarea value={edit} onChange={(e) => setEdit(e.target.value)} aria-label="Modifier le message" />
+            <button className="primary">Enregistrer</button> <button type="button" onClick={() => setEdit(null)}>Annuler</button>
+          </form>
+        ) : m.body && <p>{rich(m.body, me.nickname)}</p>}
+        {m.sticker && <img className="sticker" alt="Sticker" src={boot.stickers.some((s) => s.id === m.sticker) ? `/api/files/${m.sticker}` : `/stickers/${m.sticker}.svg`} />}
+        {m.attachments.map((a) => <File key={a.id} a={a} saver={!!me.prefs.dataSaver} />)}
+        {m.reactions.length > 0 && <div className="reactions">
+          {m.reactions.map((r) => (
+            <span key={r.emoji} className={'chip' + (r.users.includes(me.id) ? ' on' : '')}>
+              <button onClick={() => react(r.emoji)} disabled={!can.react} aria-label={`Ajouter ${r.emoji}`}>{r.emoji} {r.count}</button>
+              {r.users.includes(me.id) && <button onClick={() => act(api(`/messages/${m.id}/reactions?emoji=${encodeURIComponent(r.emoji)}`, 'DELETE'))} aria-label={`Retirer ${r.emoji}`}>−</button>}
+            </span>
+          ))}
+        </div>}
+        <footer>{m.edited_at && !m.deleted_at && <small>modifié</small>}{mine && <small>{read ? '✓✓ lu' : isDm ? '✓ envoyé' : '✓'}</small>}</footer>
+        {menu && !m.deleted_at && (
+          <div className="actions">
+            {can.react && <div>{REACTIONS.map((e) => <button key={e} onClick={() => react(e)} aria-label={`Réagir ${e}`}>{e}</button>)}</div>}
+            <button onClick={() => { onReply(); setMenu(false); }}>↩️ Répondre</button>
+            {mine && can.edit_own && m.body && <button onClick={() => { setEdit(m.body); setMenu(false); }}>✏️ Modifier</button>}
+            {(mine ? can.delete_own : can.delete_any) && <button onClick={() => confirm('Supprimer ce message ?') && act(api(`/messages/${m.id}`, 'DELETE'))}>🗑️ Supprimer</button>}
+            {can.pin && <button onClick={() => act(api(`/messages/${m.id}/pin`, 'POST', {}))}>📌 {m.pinned_at ? 'Désépingler' : 'Épingler'}</button>}
+            {!mine && <button onClick={() => { const reason = prompt('Pourquoi signaler ce message ?'); if (reason) act(api(`/messages/${m.id}/report`, 'POST', { reason }), false); }}>🚩 Signaler</button>}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
