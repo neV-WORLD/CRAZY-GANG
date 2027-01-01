@@ -7,15 +7,15 @@ import type { Config } from './config.js';
 
 export const PART_SIZE = 8 * 1024 * 1024;
 
-export function createStorage(r2: NonNullable<Config['r2']>) {
+export function createStorage(storage: NonNullable<Config['objectStorage']>) {
   const s3 = new S3Client({
-    region: 'auto', endpoint: r2.endpoint, forcePathStyle: true,
+    region: storage.region, endpoint: storage.endpoint, forcePathStyle: true,
     requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
-    credentials: { accessKeyId: r2.accessKeyId, secretAccessKey: r2.secretAccessKey },
+    credentials: { accessKeyId: storage.accessKeyId, secretAccessKey: storage.secretAccessKey },
   });
-  const Bucket = r2.bucket;
+  const Bucket = storage.bucket;
   return {
-    origin: new URL(r2.endpoint).origin,
+    origin: new URL(storage.endpoint).origin,
     async create(Key: string, ContentType: string) {
       return (await s3.send(new CreateMultipartUploadCommand({ Bucket, Key, ContentType }))).UploadId!;
     },
@@ -39,14 +39,14 @@ export function createStorage(r2: NonNullable<Config['r2']>) {
     async abort(Key: string, UploadId: string) { await s3.send(new AbortMultipartUploadCommand({ Bucket, Key, UploadId })); },
     async size(Key: string) { return (await s3.send(new HeadObjectCommand({ Bucket, Key }))).ContentLength!; },
     async range(Key: string, from: number, to: number) {
-      const r = await s3.send(new GetObjectCommand({ Bucket, Key, Range: `bytes=${from}-${to}` }));
+      const r = await s3.send(new GetObjectCommand({ Bucket, Key, Range: \`bytes=\${from}-\${to}\` }));
       return Buffer.from(await r.Body!.transformToByteArray());
     },
     async remove(Key: string) { await s3.send(new DeleteObjectCommand({ Bucket, Key })); },
     downloadUrl: (Key: string, filename: string, mime: string, inline: boolean) =>
       getSignedUrl(s3, new GetObjectCommand({
         Bucket, Key, ResponseContentType: mime,
-        ResponseContentDisposition: `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(filename).replace(/['()*]/g, '_')}`,
+        ResponseContentDisposition: \`\${inline ? 'inline' : 'attachment'}; filename*=UTF-8''\${encodeURIComponent(filename).replace(/['()*]/g, '_')}\`,
       }), { expiresIn: 600 }),
   };
 }
