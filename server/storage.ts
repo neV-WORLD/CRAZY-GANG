@@ -39,14 +39,14 @@ export function createStorage(storage: NonNullable<Config['objectStorage']>) {
     async abort(Key: string, UploadId: string) { await s3.send(new AbortMultipartUploadCommand({ Bucket, Key, UploadId })); },
     async size(Key: string) { return (await s3.send(new HeadObjectCommand({ Bucket, Key }))).ContentLength!; },
     async range(Key: string, from: number, to: number) {
-      const r = await s3.send(new GetObjectCommand({ Bucket, Key, Range: \`bytes=\${from}-\${to}\` }));
+      const r = await s3.send(new GetObjectCommand({ Bucket, Key, Range: 'bytes=' + from + '-' + to }));
       return Buffer.from(await r.Body!.transformToByteArray());
     },
     async remove(Key: string) { await s3.send(new DeleteObjectCommand({ Bucket, Key })); },
     downloadUrl: (Key: string, filename: string, mime: string, inline: boolean) =>
       getSignedUrl(s3, new GetObjectCommand({
         Bucket, Key, ResponseContentType: mime,
-        ResponseContentDisposition: \`\${inline ? 'inline' : 'attachment'}; filename*=UTF-8''\${encodeURIComponent(filename).replace(/['()*]/g, '_')}\`,
+        ResponseContentDisposition: (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(filename).replace(/['()*]/g, '_'),
       }), { expiresIn: 600 }),
   };
 }
