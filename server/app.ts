@@ -49,6 +49,18 @@ export async function buildApp(db: pg.Pool, config: Config) {
     },
   });
   const ctx = createContext(db, config);
+  if (ctx.storage && config.prod && config.appOrigin) {
+    try {
+      await ctx.storage.configureCors(config.appOrigin);
+      app.log.info('CORS du stockage configuré pour l’origine de CRAZY GANG.');
+    } catch (err) {
+      const e = err as { name?: string; code?: string; Code?: string };
+      app.log.error(
+        { errorName: e?.name, errorCode: e?.Code || e?.code },
+        'Impossible de configurer automatiquement le CORS du stockage ; la messagerie reste disponible.',
+      );
+    }
+  }
   await app.register(cookie);
   await app.register(websocket, { options: { maxPayload: 4 * 1024 } });
 
