@@ -1,6 +1,6 @@
 import {
   S3Client, CreateMultipartUploadCommand, UploadPartCommand, ListPartsCommand, CompleteMultipartUploadCommand,
-  AbortMultipartUploadCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand,
+  AbortMultipartUploadCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand, PutBucketCorsCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Config } from './config.js';
@@ -15,6 +15,20 @@ export function createStorage(storage: NonNullable<Config['objectStorage']>) {
   });
   const Bucket = storage.bucket;
   return {
+    async configureCors(origin: string) {
+      await s3.send(new PutBucketCorsCommand({
+        Bucket,
+        CORSConfiguration: {
+          CORSRules: [{
+            AllowedOrigins: [origin],
+            AllowedMethods: ['GET', 'PUT', 'POST', 'DELETE', 'HEAD'],
+            AllowedHeaders: ['*'],
+            ExposeHeaders: ['ETag', 'Location'],
+            MaxAgeSeconds: 3000,
+          }],
+        },
+      }));
+    },
     origin: new URL(storage.endpoint).origin,
     async create(Key: string, ContentType: string) {
       return (await s3.send(new CreateMultipartUploadCommand({ Bucket, Key, ContentType }))).UploadId!;
