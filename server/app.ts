@@ -20,7 +20,7 @@ import { settings } from './settings.js';
 
 export type Ctx = ReturnType<typeof createContext>;
 function createContext(db: pg.Pool, config: Config) {
-  const storage = config.r2 ? createStorage(config.r2) : null;
+  const storage = config.objectStorage ? createStorage(config.objectStorage) : null;
   const limit = limiter();
   const hub = createHub(db, config);
   const auth = async (req: FastifyRequest, reply: FastifyReply): Promise<Me> => {
