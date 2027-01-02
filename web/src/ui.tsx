@@ -4,11 +4,34 @@ import type { Member } from './types';
 import { EXPRESSIONS } from '../../server/shared';
 
 export const expr = (k?: string | null) => (k ? (EXPRESSIONS as Record<string, string>)[k] : undefined);
-export function Avatar({ m, expression, online, size = 36 }: { m?: Member; expression?: string | null; online?: boolean; size?: number }) {
+
+const EXPRESSION_CELLS: Record<string, [number, number]> = {
+  impassible: [0, 0], rire: [1, 0], joie: [1, 0], fou_rire: [2, 0],
+  tendresse: [4, 0], choc: [0, 1], clin_oeil: [1, 1], provocation: [2, 1],
+  doute: [3, 1], gene: [4, 1], tristesse: [0, 2], larmes: [1, 2],
+  colere: [2, 2], furieux: [3, 2], fatigue: [4, 2],
+};
+
+export function ExpressionFace({ expression, size = 28 }: { expression: string; size?: number }) {
+  const cell = EXPRESSION_CELLS[expression];
+  if (!cell) {
+    const fallback = expr(expression);
+    return fallback ? <span className="face face-emoji" style={{ width: size, height: size }}>{fallback}</span> : null;
+  }
+  const [column, row] = cell;
+  return <span className="face face-art" aria-label={expression.replace('_', ' ')} title={expression.replace('_', ' ')}
+    style={{ width: size, height: size, backgroundPosition: `${column * 25}% ${row * 50}%` }} />;
+}
+
+export function Avatar({ m, expression, atmosphere, online, size = 36 }: {
+  m?: Member; expression?: string | null; atmosphere?: string; online?: boolean; size?: number;
+}) {
+  const selected = expression || m?.expression;
+  const face = selected === 'off' ? '' : selected && selected !== 'auto' ? selected : atmosphere || '';
   return (
     <span className="avatar" style={{ width: size, height: size, background: m?.color || '#555', fontSize: size * 0.42 }}>
       {m?.avatar ? <img src={`/api/files/${m.avatar}`} alt="" /> : (m?.nickname[0] || '?').toUpperCase()}
-      {expr(expression) && <span className="face">{expr(expression)}</span>}
+      {face && <ExpressionFace expression={face} size={Math.max(20, size * 0.72)} />}
       {online && <span className="dot" aria-label="en ligne" />}
     </span>
   );
