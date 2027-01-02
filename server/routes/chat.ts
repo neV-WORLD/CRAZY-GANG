@@ -9,7 +9,7 @@ import { EXPRESSIONS, STICKERS } from '../shared.js';
 import { markDelivered, markRead, receiptStats, recordMessage } from '../notify.js';
 
 export const LINK = /(https?:\/\/|www\.)\S+/i;
-const MENTION = /(^|[^\\p{L}\\p{N}_])@(?=\\S)/u;
+const MENTION = /(^|[^\p{L}\p{N}_])@(?=\S)/u;
 
 export async function canAccess(ctx: Ctx, me: Me, roomId: string) {
   const { rows } = await ctx.db.query(
