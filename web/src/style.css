@@ -584,7 +584,7 @@ button,input,textarea,select{font-family:inherit}
 .profile-panel-heading p{margin:0;color:#8593a4;font-size:9px}
 .profile-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .profile-shell label:not(.profile-toggle):not(.profile-cue label){display:flex;flex-direction:column;gap:6px;color:#8fa1b4;font:600 8px var(--font-mono);letter-spacing:.09em}
-.profile-shell input:not([type=checkbox]):not([type=file]),.profile-shell select{width:100%;min-width:0;min-height:39px;padding:8px 10px;border:1px solid rgba(125,148,173,.22);border-radius:8px;background:rgba(7,11,18,.72);color:#edf3f8;font:500 12px var(--font-sans);letter-spacing:0}
+.profile-shell input:not([type=checkbox]):not([type=file]):not([type=color]):not([type=range]),.profile-shell select{width:100%;min-width:0;min-height:39px;padding:8px 10px;border:1px solid rgba(125,148,173,.22);border-radius:8px;background:rgba(7,11,18,.72);color:#edf3f8;font:500 12px var(--font-sans);letter-spacing:0}
 .profile-shell input:focus,.profile-shell select:focus{border-color:var(--accent)}
 .profile-field-hint{grid-column:1/-1;margin:-7px 0 0;color:#cfab75;font-size:9px}
 .profile-color-field{display:flex;flex-direction:column;gap:6px}
