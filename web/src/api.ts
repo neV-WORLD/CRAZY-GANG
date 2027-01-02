@@ -39,7 +39,8 @@ async function getOfflineKey(): Promise<CryptoKey> {
   return offlineKey;
 }
 const cacheable = (path: string) => path === '/me' || path === '/bootstrap' || path === '/community' ||
-  /^\/rooms\/[0-9a-f-]+\/messages(?:\?.*)?$/i.test(path) ||
+  path === '/notifications' || path === '/me/sessions' || path === '/status' || path.startsWith('/search?') ||
+  /^\/rooms\/[0-9a-f-]+\/(?:messages|media)(?:\?.*)?$/i.test(path) ||
   /^\/members\/[0-9a-f-]+\/profile$/i.test(path);
 async function cacheOffline(path: string, value: unknown, userId: string) {
   if (!userId || !('indexedDB' in window) || !crypto?.subtle) return;
@@ -114,12 +115,26 @@ export async function api<T = any>(path: string, method = 'GET', body?: unknown,
   if (!r.ok) throw new ApiError(r.status, data.error || 'Erreur réseau');
   if (method === 'GET' && cacheable(path)) {
     const userId = path === '/me' && data?.id ? String(data.id) : safeGet('cg-offline-user');
-    if (path === '/me' && data?.id) safeSet('cg-offline-user', String(data.id));
+    if (path === '/me' && data?.id) {
+      const previous = safeGet('cg-offline-user');
+      const nextUser = String(data.id);
+      if (previous && previous !== nextUser) {
+        await clearOffline(previous);
+        safeSet('cg-queue:' + previous, '');
+        navigator.serviceWorker?.controller?.postMessage({ type: 'clear-private-media', userId: previous });
+      }
+      safeSet('cg-offline-user', nextUser);
+      navigator.serviceWorker?.ready.then((registration) => registration.active?.postMessage({ type: 'offline-user', userId: nextUser })).catch(() => {});
+    }
     if (userId) void cacheOffline(path, data, userId);
   }
   if (path === '/logout' && method === 'POST') {
     const userId = safeGet('cg-offline-user');
-    if (userId) { await clearOffline(userId); safeSet('cg-queue:' + userId, ''); }
+    if (userId) {
+      await clearOffline(userId);
+      safeSet('cg-queue:' + userId, '');
+      navigator.serviceWorker?.controller?.postMessage({ type: 'clear-private-media', userId });
+    }
     safeSet('cg-offline-user', '');
   }
   return data as T;
