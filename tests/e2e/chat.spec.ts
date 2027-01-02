@@ -70,6 +70,8 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await send(b, 'Je suis là');
   await expect(a.locator('article', { hasText: 'Je suis là' })).toBeVisible();
   await expect(a.locator('.typing')).toBeEmpty();
+  await back(b);
+  await nav(b, 'Accueil');
 
   await send(a, 'Bienvenue dans le gang @Kira');
   // Reçu (connectée mais sur l'accueil), puis lu seulement une fois la conversation affichée.
