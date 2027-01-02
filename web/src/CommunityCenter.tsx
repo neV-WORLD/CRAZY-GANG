@@ -28,6 +28,7 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
   const [scheduled, setScheduled] = useState<ScheduledPost[]>([]);
   const [editing, setEditing] = useState<Post | ScheduledPost | null>(null);
   const [category, setCategory] = useState('Toutes');
+  const [newsQuery, setNewsQuery] = useState('');
   const [draftKind, setDraftKind] = useState<'event' | 'announcement'>('event');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -141,7 +142,12 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
     catch (e) { setError((e as Error).message); }
   }
 
-  const visibleNews = news.filter((item) => category === 'Toutes' || item.category === category);
+  const normalizedNewsQuery = newsQuery.trim().toLocaleLowerCase('fr');
+  const visibleNews = news.filter((item) => {
+    const matchesCategory = category === 'Toutes' || item.category === category;
+    const searchable = `${item.title} ${item.summary} ${item.source} ${item.category}`.toLocaleLowerCase('fr');
+    return matchesCategory && (!normalizedNewsQuery || searchable.includes(normalizedNewsQuery));
+  });
   const visiblePosts = posts.filter((post) => tab === 'events' ? post.kind === 'event' : post.kind === 'announcement');
 
   return (
@@ -166,7 +172,15 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
           <div><span>VEILLE AUTOMATISÉE</span><h2>À la une</h2><p>Articles publiés par des sources indépendantes, sans republier leur contenu intégral.</p></div>
           <span className="community-count">{visibleNews.length} ARTICLES</span>
         </section>
-        <div className="community-filter" aria-label="Filtrer les actualités">
+        <div className="community-filter" aria-label="Rechercher et filtrer les actualités">
+          <input
+            type="search"
+            aria-label="Rechercher une actualité"
+            placeholder="Rechercher un article, une source…"
+            value={newsQuery}
+            onChange={(e) => setNewsQuery(e.target.value)}
+            style={{ flex: '1 1 240px', minWidth: 'min(260px, 100%)', maxWidth: 420, minHeight: 40, padding: '8px 14px', border: '1px solid var(--line)', borderRadius: 999, background: 'rgba(255,255,255,.035)', color: 'var(--text)' }}
+          />
           {categories.map((item) => <button key={item} type="button" className={category === item ? 'on' : ''} onClick={() => setCategory(item)}>{item}</button>)}
         </div>
         <div className="community-news-grid">
@@ -177,7 +191,7 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
             <footer><span>{item.source}</span><a href={item.url} target="_blank" rel="noopener noreferrer">Lire la source <ExternalLink /></a></footer>
           </article>)}
         </div>
-        {!visibleNews.length && <div className="community-empty"><Newspaper /><b>Aucune actualité disponible</b><span>Les sources activées seront affichées dès qu’elles auront fourni de nouveaux articles.</span></div>}
+        {!visibleNews.length && <div className="community-empty"><Newspaper /><b>{normalizedNewsQuery ? 'Aucun résultat' : 'Aucune actualité disponible'}</b><span>{normalizedNewsQuery ? 'Aucun article ne correspond à cette recherche et au filtre choisi.' : 'Les sources activées seront affichées dès qu’elles auront fourni de nouveaux articles.'}</span></div>}
         {canManage && <section className="community-panel">
           <div className="community-section-head"><div><span>CONTRÔLE ÉDITORIAL</span><h2>Sources connectées</h2><p>Les flux RSS sont limités à une liste de domaines approuvés.</p></div></div>
           <div className="community-source-list">{sources.map((source) => <label key={source.id} className="community-source">
