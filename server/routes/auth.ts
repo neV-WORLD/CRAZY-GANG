@@ -40,7 +40,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
 
   const findInvite = async (t: string) => {
     const { rows } = await db.query(
-      `SELECT i.id, i.target_user_id, i.target_nickname_key, coalesce(u.nickname,i.target_nickname,i.label) AS nickname FROM invitations i LEFT JOIN users u ON u.id=i.target_user_id
+      `SELECT i.id, i.target_user_id, i.target_nickname_key, coalesce(u.nickname,i.target_nickname) AS nickname FROM invitations i LEFT JOIN users u ON u.id=i.target_user_id
         WHERE i.token_hash=$1 AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at>now()`, [sha(t)]);
     if (!rows[0]) fail(404, 'Invitation invalide, expirée ou déjà utilisée.');
     return rows[0];
