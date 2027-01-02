@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, safeGet, safeSet, upload, type Uploaded } from './api';
 import { Avatar, expr, size } from './ui';
 import { EXPRESSIONS, STICKERS } from '../../server/shared';
 import type { Boot, Me, Message } from './types';
+
+const EmojiPicker = lazy(() => import('./EmojiPicker'));
 
 export type Outgoing = { roomId: string; clientId: string; body: string; sticker?: string; expression?: string; replyTo?: string; attachments: string[]; error?: string };
 export const clientId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -22,7 +24,7 @@ type Props = { roomId: string; me: Me; boot: Boot; reply: Message | null; cancel
 export default function Composer({ roomId, me, boot, reply, cancelReply, onSend, onTyping, onError }: Props) {
   const draftKey = `cg-draft:${me.id}:${roomId}`;
   const [text, setText] = useState(() => safeGet(draftKey));
-  const [tray, setTray] = useState<'' | 'stickers' | 'expr'>('');
+  const [tray, setTray] = useState<'' | 'emoji' | 'stickers' | 'expr'>('');
   const [expression, setExpression] = useState(me.prefs.expression || '');
   const [jobs, setJobs] = useState<Job[]>([]);
   const [recording, setRecording] = useState(false);
@@ -30,6 +32,14 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
   const picker = useRef<HTMLInputElement>(null);
   const keep = useRef(true);
   useEffect(() => () => { keep.current = false; recorder.current?.stop(); }, []);
+  const area = useRef<HTMLTextAreaElement>(null);
+  // Insère l’emoji à l’endroit du curseur.
+  function insert(emoji: string) {
+    const el = area.current, at = el?.selectionStart ?? text.length, end = el?.selectionEnd ?? at;
+    if (text.length + emoji.length > 4000) return;
+    change(text.slice(0, at) + emoji + text.slice(end));
+    requestAnimationFrame(() => el?.setSelectionRange(at + emoji.length, at + emoji.length));
+  }
   const change = (v: string) => { setText(v); safeSet(draftKey, v); onTyping(); };
   const patch = (key: string, p: Partial<Job>) => setJobs((l) => l.map((j) => (j.key === key ? { ...j, ...p } : j)));
 
@@ -94,6 +104,11 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
           <button onClick={() => remove(j)} aria-label={`Retirer ${j.name}`}>✕</button>
         </div>
       ))}
+      {(tray === 'emoji' || tray === 'stickers') && <div className="tabs tray-tabs">
+        <button type="button" className={tray === 'emoji' ? 'on' : ''} onClick={() => setTray('emoji')}>Emojis</button>
+        <button type="button" className={tray === 'stickers' ? 'on' : ''} disabled={!p.send_stickers} onClick={() => setTray('stickers')}>Stickers</button>
+      </div>}
+      {tray === 'emoji' && <Suspense fallback={<p className="muted">Chargement des emojis…</p>}><EmojiPicker onPick={insert} /></Suspense>}
       {tray === 'stickers' && <div className="tray">
         {STICKERS.map((s) => <button key={s} onClick={() => send(s)} aria-label={`Sticker ${s}`}><img src={`/stickers/${s}.svg`} alt="" /></button>)}
         {boot.stickers.map((s) => <button key={s.id} onClick={() => send(s.id)} aria-label={`Sticker ${s.name}`}><img src={`/api/files/${s.id}`} alt="" loading="lazy" /></button>)}
@@ -106,9 +121,9 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
         <input ref={picker} type="file" multiple hidden data-testid="file" onChange={(e) => pick(e.target.files)}
           accept=".jpg,.jpeg,.png,.webp,.heic,.gif,.mp4,.webm,.mov,.mp3,.m4a,.ogg,.wav,.pdf,.docx,.xlsx,.pptx,.txt" />
         <button type="button" disabled={!canFiles} title={me.limits.media ? 'Joindre un fichier' : 'Stockage des médias non configuré'} onClick={() => picker.current?.click()} aria-label="Joindre un fichier">📎</button>
-        <button type="button" disabled={!p.send_stickers} onClick={() => setTray(tray === 'stickers' ? '' : 'stickers')} aria-label="Stickers">✨</button>
+        <button type="button" onClick={() => setTray(tray === 'emoji' || tray === 'stickers' ? '' : 'emoji')} aria-label="Emojis et stickers">😀</button>
         <button type="button" onClick={() => setTray(tray === 'expr' ? '' : 'expr')} aria-label="Expression de l’avatar">{expr(expression) || '🙂'}</button>
-        <textarea rows={1} value={text} disabled={!p.send_text} maxLength={4000} placeholder={p.send_text ? 'Ton message…' : 'Envoi de texte désactivé'} aria-label="Message"
+        <textarea ref={area} rows={1} value={text} disabled={!p.send_text} maxLength={4000} placeholder={p.send_text ? 'Ton message…' : 'Envoi de texte désactivé'} aria-label="Message"
           onChange={(e) => change(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); send(); } }} />
         {!text.trim() && !jobs.length && me.limits.media && p.send_voice
           ? <button type="button" className={'primary' + (recording ? ' rec' : '')} onClick={voice} aria-label={recording ? 'Terminer la note vocale' : 'Note vocale'}>{recording ? '⏹' : '🎙️'}</button>

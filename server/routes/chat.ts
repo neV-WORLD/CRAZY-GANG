@@ -4,6 +4,7 @@ import { type Ctx, parse, uuid } from '../app.js';
 import { need, type Me } from '../auth.js';
 import { tx } from '../db.js';
 import { fail } from '../http.js';
+import { isEmoji } from '../emoji.js';
 import { EXPRESSIONS, STICKERS } from '../shared.js';
 
 export const LINK = /(https?:\/\/|www\.)\S+/i;
@@ -182,7 +183,7 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
     return publish(m.room_id, 'message.updated', m.id);
   });
 
-  const reaction = z.object({ emoji: z.string().min(1).max(8).regex(/\p{Extended_Pictographic}/u) });
+  const reaction = z.object({ emoji: z.string().max(40).refine(isEmoji, 'emoji') });
   app.post('/api/messages/:id/reactions', async (req, reply) => {
     const me = await ctx.auth(req, reply);
     need(me, 'react');

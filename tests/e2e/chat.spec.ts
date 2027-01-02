@@ -53,7 +53,15 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await b.getByRole('button', { name: 'Expression fou rire' }).click();
   await send(b, 'Enfin ! https://example.org');
   await expect(a.getByText('Enfin !')).toBeVisible();
-  await b.getByRole('button', { name: 'Stickers' }).click();
+  await b.getByRole('button', { name: 'Emojis et stickers' }).click();
+  // Sélecteur complet : recherche en français, drapeau, insertion dans le message.
+  await b.getByLabel('Chercher un emoji').fill('benin');
+  await b.getByRole('button', { name: /Bénin/ }).click();
+  await expect(b.getByRole('textbox', { name: 'Message' })).toHaveValue('🇧🇯');
+  await b.getByLabel('Chercher un emoji').fill('');
+  await b.screenshot({ path: `${SHOTS}/6-emojis.png` });
+  await b.getByRole('textbox', { name: 'Message' }).fill('');
+  await b.getByRole('button', { name: 'Stickers', exact: true }).click();
   await b.getByRole('button', { name: 'Sticker couronne' }).click();
   await expect(a.getByRole('img', { name: 'Sticker' })).toBeVisible();
   await a.locator('article', { hasText: 'Enfin !' }).getByRole('button', { name: 'Actions du message' }).click();

@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { api } from './api';
 import { Avatar, size } from './ui';
 import { REACTIONS } from '../../server/shared';
 import type { Attachment, Boot, Me, Message } from './types';
+
+const EmojiPicker = lazy(() => import('./EmojiPicker'));
 
 function rich(text: string, nick: string): ReactNode[] {
   return text.split(/(https?:\/\/[^\s<]+|@[\p{L}\p{N}_.\-]+)/u).map((p, i) =>
@@ -31,6 +33,7 @@ type Props = {
 };
 export default function MessageItem({ m, me, boot, online, hidden, read, isDm, onReply, onDm, onChange, onError }: Props) {
   const [menu, setMenu] = useState(false);
+  const [all, setAll] = useState(false);
   const [edit, setEdit] = useState<string | null>(null);
   const [reveal, setReveal] = useState(false);
   const who = boot.members.find((x) => x.id === m.user_id);
@@ -69,7 +72,8 @@ export default function MessageItem({ m, me, boot, online, hidden, read, isDm, o
         <footer>{m.edited_at && !m.deleted_at && <small>modifié</small>}{mine && <small>{read ? '✓✓ lu' : isDm ? '✓ envoyé' : '✓'}</small>}</footer>
         {menu && !m.deleted_at && (
           <div className="actions">
-            {can.react && <div>{REACTIONS.map((e) => <button key={e} onClick={() => react(e)} aria-label={`Réagir ${e}`}>{e}</button>)}</div>}
+            {can.react && <div>{REACTIONS.map((e) => <button key={e} onClick={() => react(e)} aria-label={`Réagir ${e}`}>{e}</button>)}<button onClick={() => setAll(!all)} aria-label="Tous les emojis" aria-expanded={all}>➕</button></div>}
+            {can.react && all && <Suspense fallback={<p className="muted">Chargement…</p>}><EmojiPicker onPick={(e) => { setAll(false); react(e); }} /></Suspense>}
             <button onClick={() => { onReply(); setMenu(false); }}>↩️ Répondre</button>
             {mine && can.edit_own && m.body && <button onClick={() => { setEdit(m.body); setMenu(false); }}>✏️ Modifier</button>}
             {(mine ? can.delete_own : can.delete_any) && <button onClick={() => confirm('Supprimer ce message ?') && act(api(`/messages/${m.id}`, 'DELETE'))}>🗑️ Supprimer</button>}
