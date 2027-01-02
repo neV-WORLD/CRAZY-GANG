@@ -26,7 +26,7 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
   const draftKey = `cg-draft:${me.id}:${roomId}`;
   const [text, setText] = useState(() => safeGet(draftKey));
   const [tray, setTray] = useState<'' | 'emoji' | 'stickers' | 'expr'>('');
-  const [expression, setExpression] = useState(me.prefs.expression || '');
+  const [expression, setExpression] = useState(() => (me.prefs.expression && Object.prototype.hasOwnProperty.call(EXPRESSIONS, me.prefs.expression) ? me.prefs.expression : ''));
   const [jobs, setJobs] = useState<Job[]>([]);
   const [mentionDraft, setMentionDraft] = useState<{ start: number; end: number; query: string } | null>(null);
   const [mentionCursor, setMentionCursor] = useState(0);
@@ -35,6 +35,10 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
   const picker = useRef<HTMLInputElement>(null);
   const keep = useRef(true);
   useEffect(() => () => { keep.current = false; recorder.current?.stop(); }, []);
+  useEffect(() => {
+    const preference = me.prefs.expression;
+    setExpression(preference && Object.prototype.hasOwnProperty.call(EXPRESSIONS, preference) ? preference : '');
+  }, [me.id, me.prefs.expression]);
   const area = useRef<HTMLTextAreaElement>(null);
   // Insère l’emoji à l’endroit du curseur.
   function insert(emoji: string) {
