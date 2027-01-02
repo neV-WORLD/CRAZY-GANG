@@ -13,10 +13,12 @@ const MENTION = /(^|[^\p{L}\p{N}_])@(?=\S)/u;
 
 export async function canAccess(ctx: Ctx, me: Me, roomId: string) {
   const { rows } = await ctx.db.query(
-    `SELECT r.*, EXISTS(SELECT 1 FROM room_members m WHERE m.room_id=r.id AND m.user_id=$2) AS joined FROM rooms r WHERE r.id=$1`, [roomId, me.id]);
+    `SELECT r.*, EXISTS(SELECT 1 FROM room_members m WHERE m.room_id=r.id AND m.user_id=$2) AS joined,
+            (r.parent_room_id IS NULL OR EXISTS(SELECT 1 FROM rooms p WHERE p.id=r.parent_room_id AND p.enabled=true)) AS parent_enabled
+       FROM rooms r WHERE r.id=$1`, [roomId, me.id]);
   const r = rows[0];
   // 404 identique que la conversation n'existe pas ou soit privée : aucun indice.
-  if (!r || (r.kind === 'dm' ? !r.joined : !r.enabled)) fail(404, 'Conversation introuvable.');
+  if (!r || (r.kind === 'dm' ? !r.joined : (!r.enabled || !r.parent_enabled))) fail(404, 'Conversation introuvable.');
   return r;
 }
 async function dmAllowed(ctx: Ctx, me: Me, roomId: string) {
@@ -63,21 +65,24 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
       `SELECT u.id,u.nickname,u.status_text AS status,u.avatar_color AS color,u.avatar_attachment_id AS avatar,m.role
          FROM users u JOIN group_memberships m ON m.user_id=u.id WHERE m.status<>'removed' ORDER BY lower(u.nickname)`)).rows;
     const rooms = (await db.query(
-      `SELECT r.id,r.kind,r.name,r.emoji,
+      `SELECT r.id,r.kind,r.name,r.emoji,r.parent_room_id AS "parentId",
+         ra.background_attachment_id AS "backgroundId",
          (SELECT user_id FROM room_members x WHERE x.room_id=r.id AND x.user_id<>$1 LIMIT 1) AS peer,
          (SELECT count(*)::int FROM messages g WHERE g.room_id=r.id AND g.user_id<>$1 AND g.deleted_at IS NULL
             AND g.seq > coalesce((SELECT last_seq FROM message_reads WHERE room_id=r.id AND user_id=$1),0)) AS unread,
          (SELECT json_build_object('body', left(g.body,60), 'at', g.created_at, 'userId', g.user_id)
             FROM messages g WHERE g.room_id=r.id AND g.deleted_at IS NULL ORDER BY g.seq DESC LIMIT 1) AS last
-       FROM rooms r WHERE (r.kind<>'dm' AND r.enabled)
-          OR (r.kind='dm' AND EXISTS(SELECT 1 FROM room_members x WHERE x.room_id=r.id AND x.user_id=$1))
-       ORDER BY (r.kind='general') DESC, r.kind DESC, r.created_at, r.name`, [me.id])).rows;
+       FROM rooms r LEFT JOIN room_appearance ra ON ra.room_id=r.id
+       WHERE ((r.kind<>'dm' AND r.enabled AND (r.parent_room_id IS NULL OR EXISTS(SELECT 1 FROM rooms p WHERE p.id=r.parent_room_id AND p.enabled=true)))
+          OR (r.kind='dm' AND EXISTS(SELECT 1 FROM room_members x WHERE x.room_id=r.id AND x.user_id=$1)))
+       ORDER BY (r.kind='general') DESC, r.kind DESC, r.parent_room_id NULLS FIRST, r.sort_order, r.created_at, r.name`, [me.id])).rows;
     const levels = (await db.query('SELECT room_id, level FROM room_prefs WHERE user_id=$1', [me.id])).rows;
+    const appearance = (await db.query('SELECT global_background_attachment_id AS "globalBackgroundId" FROM app_appearance WHERE singleton=true')).rows[0] || { globalBackgroundId: null };
     for (const r of rooms) r.level = levels.find((l) => l.room_id === r.id)?.level || 'all';
     await markDelivered(db, hub, me.id);
     const blocks = (await db.query('SELECT blocked_id AS id, kind FROM blocked_users WHERE user_id=$1', [me.id])).rows;
     const stickers = (await db.query(`SELECT id, filename AS name FROM attachments WHERE purpose='sticker' AND status='ready' ORDER BY created_at`)).rows;
-    return { groupName: (await ctx.settings.get()).groupName, members, rooms, blocks, stickers, online: hub.online() };
+    return { groupName: (await ctx.settings.get()).groupName, members, rooms, blocks, stickers, online: hub.online(), appearance };
   });
 
   app.get('/api/rooms/:id/messages', async (req, reply) => {
