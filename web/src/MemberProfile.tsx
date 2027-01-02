@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { api } from './api';
 import { Avatar } from './ui';
@@ -56,12 +55,13 @@ export default function MemberProfile({ memberId, onClose, onMessage }: {
               </div>
             </div>}
           </div>
+          {profile && !profile.isSelf && onMessage && (
+            <footer className="member-profile-action">
+              <button className="primary" type="button" onClick={onMessage}>Envoyer un message</button>
+            </footer>
+          )}
         </section>
       </div>
-      {profile && !profile.isSelf && onMessage && createPortal(
-        <button className="primary member-profile-message-fixed" type="button" onClick={onMessage}>Envoyer un message</button>,
-        document.body,
-      )}
     </>
   );
 }
