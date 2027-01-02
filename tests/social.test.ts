@@ -124,11 +124,16 @@ describe('centre d’activités', () => {
     await owner.req(`/api/rooms/${general}/prefs`, 'PUT', { level: 'none' });
     await say(alice, general, '@Boss silence');
     expect((await feed(owner, '')).unread).toBe(0);
+    await owner.req('/api/me', 'PATCH', { prefs: { priorityGroupNotifications: true } });
+    await say(alice, general, '@Boss alerte prioritaire');
+    expect((await feed(owner, '')).unread).toBe(1);
+    await owner.req('/api/notifications/read', 'POST', {});
     await owner.req(`/api/rooms/${general}/prefs`, 'PUT', { level: 'all' });
     await owner.req(`/api/blocks/${alice.id}`, 'PUT', { kind: 'mute' });
     await say(alice, general, '@Boss encore');
     expect((await feed(owner, '')).unread).toBe(0);
     await owner.req(`/api/blocks/${alice.id}`, 'PUT', { kind: null });
+    await owner.req('/api/me', 'PATCH', { prefs: { priorityGroupNotifications: false } });
     await owner.req('/api/me', 'PATCH', { prefs: { hidePreview: true } });
     await say(alice, general, '@Boss secret');
     expect((await feed(owner, '')).items[0].preview).toBeNull();
