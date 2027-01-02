@@ -72,7 +72,7 @@ export async function buildApp(db: pg.Pool, config: Config) {
     reply.headers({
       'content-security-policy': `default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${r2}; media-src 'self' blob: ${r2}; connect-src 'self' ${r2} https://cdn.jsdelivr.net https://*.livekit.cloud wss://*.livekit.cloud; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
       'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer',
-      'permissions-policy': 'camera=(), geolocation=(), microphone=(self)',
+      'permissions-policy': 'camera=(self), geolocation=(), microphone=(self)',
       'cross-origin-opener-policy': 'same-origin',
       ...(config.prod ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' } : {}),
     });
