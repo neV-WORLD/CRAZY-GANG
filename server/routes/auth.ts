@@ -118,11 +118,11 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/api/me', async (req, reply) => {
     const me = await ctx.auth(req, reply);
-    const u = (await db.query('SELECT status_text,avatar_color,avatar_attachment_id,prefs FROM users WHERE id=$1', [me.id])).rows[0];
+    const u = (await db.query('SELECT status_text,bio,avatar_color,avatar_attachment_id,prefs FROM users WHERE id=$1', [me.id])).rows[0];
     const s = await ctx.settings.get();
     return {
       id: me.id, nickname: me.nickname, role: me.role, csrf: me.csrf, permissions: me.permissions,
-      status: u.status_text, color: u.avatar_color, avatar: u.avatar_attachment_id, prefs: u.prefs,
+      status: u.status_text, bio: u.bio, color: u.avatar_color, avatar: u.avatar_attachment_id, prefs: u.prefs,
       limits: { maxFileSize: s.maxFileSize, media: !!ctx.storage, disabledTypes: s.disabledTypes, allowNicknameChange: s.allowNicknameChange },
       vapidPublicKey: config.vapid?.publicKey || null,
     };
@@ -131,7 +131,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   app.patch('/api/me', async (req, reply) => {
     const me = await ctx.auth(req, reply);
     const b = parse(z.object({
-      nickname: nickname.optional(), status: z.string().max(80).optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      nickname: nickname.optional(), status: z.string().max(80).optional(), bio: z.string().trim().max(280).optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
       avatar: uuid.nullable().optional(),
       prefs: z.object({
         theme: z.enum(['holo', 'ember']), sound: z.boolean(), notify: z.boolean(), push: z.boolean(), presence: z.boolean(),
@@ -153,9 +153,9 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
       if (!a.rowCount) fail(400, 'Avatar invalide.');
     }
     await db.query(
-      `UPDATE users SET status_text=coalesce($2,status_text), avatar_color=coalesce($3,avatar_color),
-         avatar_attachment_id=CASE WHEN $4 THEN $5::uuid ELSE avatar_attachment_id END, prefs=prefs||$6::jsonb WHERE id=$1`,
-      [me.id, b.status ?? null, b.color ?? null, b.avatar !== undefined, b.avatar ?? null, JSON.stringify(b.prefs ?? {})]);
+      `UPDATE users SET status_text=coalesce($2,status_text), bio=coalesce($3,bio), avatar_color=coalesce($4,avatar_color),
+         avatar_attachment_id=CASE WHEN $5 THEN $6::uuid ELSE avatar_attachment_id END, prefs=prefs||$7::jsonb WHERE id=$1`,
+      [me.id, b.status ?? null, b.bio ?? null, b.color ?? null, b.avatar !== undefined, b.avatar ?? null, JSON.stringify(b.prefs ?? {})]);
     if (b.prefs?.presence !== undefined) hub.setVisible(me.id, b.prefs.presence);
     hub.broadcast('room.updated', {});
     return { ok: true };
