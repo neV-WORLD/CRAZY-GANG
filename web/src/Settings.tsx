@@ -228,7 +228,10 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
               <button type="button" className={me.prefs.theme === 'holo' || !me.prefs.theme ? 'profile-theme-card holo selected' : 'profile-theme-card holo'} aria-pressed={me.prefs.theme === 'holo' || !me.prefs.theme} onClick={() => void pref({ theme: 'holo' })}><span className="profile-theme-preview"><i /><i /><i /></span><b>Holographique</b><small>Cyan · Interface futuriste</small><em>{me.prefs.theme === 'holo' || !me.prefs.theme ? 'ACTIF' : 'SÉLECTIONNER'}</em></button>
               <button type="button" className={me.prefs.theme === 'ember' ? 'profile-theme-card ember selected' : 'profile-theme-card ember'} aria-pressed={me.prefs.theme === 'ember'} onClick={() => void pref({ theme: 'ember' })}><span className="profile-theme-preview"><i /><i /><i /></span><b>Braise</b><small>Rouge · Ambiance intense</small><em>{me.prefs.theme === 'ember' ? 'ACTIF' : 'SÉLECTIONNER'}</em></button>
             </div>
-            <label className="profile-expression">EXPRESSION FAVORITE<select aria-label="Expression favorite" value={me.prefs.expression || ''} onChange={(e) => void pref({ expression: e.target.value })}><option value="">Aucune</option>{Object.entries(EXPRESSIONS).map(([k, v]) => <option key={k} value={k}>{v} {k.replace('_', ' ')}</option>)}</select></label>
+            <label className="profile-expression">EXPRESSION DE TON AVATAR<select aria-label="Expression favorite" value={me.prefs.expression || 'auto'} onChange={(e) => void pref({ expression: e.target.value })}>
+              <option value="auto">Automatique — ambiance du salon</option><option value="off">Aucune expression</option>
+              {Object.entries(EXPRESSIONS).map(([k, v]) => <option key={k} value={k}>{v} {k.replace('_', ' ')}</option>)}
+            </select></label>
           </section>
           <section className="profile-panel">
             <div className="profile-panel-heading"><span className="profile-panel-icon"><SlidersHorizontal /></span><div><h3>Comportement et confidentialité</h3><p>Définis ce que l’application partage et affiche.</p></div></div>
