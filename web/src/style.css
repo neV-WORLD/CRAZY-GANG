@@ -996,3 +996,14 @@ mark.member-mention{background:rgba(53,224,255,.12);color:var(--accent);border:1
   .community-proposal>div:last-child{width:100%}
   .community-proposal button{flex:1}
 }
+
+.people .person{display:flex;align-items:center;gap:8px;padding:7px 10px}
+.person-profile{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:3px;border:0;background:transparent;text-align:left}
+.person-profile>.grow{display:grid;gap:4px;min-width:0}
+.person-profile b,.person-profile small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person-message{display:grid;place-items:center;flex:none;width:38px;height:38px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.035);color:var(--accent)}
+.person-message svg{width:17px;height:17px}
+.community-admin-actions{display:flex;gap:6px;flex-wrap:wrap}
+.community-admin-actions button{min-height:34px;padding:6px 9px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.04);font-size:11px}
+.community-admin-actions button:hover,.person-message:hover{border-color:rgba(53,224,255,.4);background:rgba(53,224,255,.09)}
+.community-admin-actions .community-cancel{color:#ff8e99}
