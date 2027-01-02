@@ -14,7 +14,7 @@ function containsMention(body: string, nickname: string) {
     if (at < 0) return false;
     const before = at ? source[at - 1] : '';
     const after = source[at + token.length] || '';
-    const boundary = (c: string) => !c || !/[\\p{L}\\p{N}_]/u.test(c);
+    const boundary = (c: string) => !c || !/[\p{L}\p{N}_]/u.test(c);
     if (boundary(before) && boundary(after)) return true;
     from = at + token.length;
   }
