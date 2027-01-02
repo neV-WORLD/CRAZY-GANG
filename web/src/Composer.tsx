@@ -46,7 +46,7 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
   const normalizeMention = (value: string) => value.normalize('NFKC').toLocaleLowerCase('fr');
   function findMention(v: string, cursor: number) {
     const at = v.lastIndexOf('@', Math.max(0, cursor - 1));
-    if (at < 0 || (at > 0 && !/[\\s([{]/u.test(v[at - 1]))) return null;
+    if (at < 0 || (at > 0 && !/[\s([{]/u.test(v[at - 1]))) return null;
     const query = v.slice(at + 1, cursor);
     if (/[\\r\\n@]/u.test(query)) return null;
     if (query.endsWith(' ') && boot.members.some((m) => normalizeMention(m.nickname) === normalizeMention(query.trim()))) return null;
