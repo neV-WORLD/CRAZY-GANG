@@ -95,6 +95,27 @@ export function callRoutes(app: FastifyInstance, ctx: Ctx) {
     return { callId, roomId: call.room_id, kind: call.kind, ...media, initiator: call.created_by === me.id };
   });
 
+  app.post('/api/calls/:id/decline', async (req, reply) => {
+    const me = await ctx.auth(req, reply);
+    const callId = z.string().uuid().parse((req.params as { id?: unknown }).id);
+    const { rows } = await ctx.db.query(
+      `SELECT c.id,c.room_id,r.kind AS room_kind FROM calls c
+       JOIN rooms r ON r.id=c.room_id
+       WHERE c.id=$1 AND c.status IN ('ringing','active') AND c.expires_at>now()`, [callId]);
+    const call = rows[0];
+    if (!call) return { ok: true };
+    await accessibleRoom(ctx, me, call.room_id);
+    if (call.room_kind === 'dm') {
+      await ctx.db.query(`UPDATE calls SET status='ended',ended_at=now() WHERE id=$1`, [callId]);
+      await ctx.hub.toRoom(call.room_id, 'call.ended', { callId, roomId: call.room_id, endedBy: me.id });
+    } else {
+      await ctx.hub.toRoom(call.room_id, 'call.declined', {
+        callId, roomId: call.room_id, userId: me.id, nickname: me.nickname,
+      }, me.id);
+    }
+    return { ok: true };
+  });
+
   app.post('/api/calls/:id/end', async (req, reply) => {
     const me = await ctx.auth(req, reply);
     const callId = z.string().uuid().parse((req.params as { id?: unknown }).id);
