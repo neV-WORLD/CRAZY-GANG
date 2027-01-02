@@ -12,14 +12,14 @@ const EXPRESSION_CELLS: Record<string, [number, number]> = {
   colere: [2, 2], furieux: [3, 2], fatigue: [4, 2],
 };
 
-export function ExpressionFace({ expression, size = 28 }: { expression: string; size?: number }) {
+export function ExpressionFace({ expression, size = 28, overlay = false }: { expression: string; size?: number; overlay?: boolean }) {
   const cell = EXPRESSION_CELLS[expression];
   if (!cell) {
     const fallback = expr(expression);
-    return fallback ? <span className="face face-emoji" style={{ width: size, height: size }}>{fallback}</span> : null;
+    return fallback ? <span className={overlay ? 'face face-emoji' : 'expression-face-emoji'} style={{ width: size, height: size }}>{fallback}</span> : null;
   }
   const [column, row] = cell;
-  return <span className="face face-art" aria-label={expression.replace('_', ' ')} title={expression.replace('_', ' ')}
+  return <span className={overlay ? 'face face-art' : 'expression-face-art'} aria-label={expression.replace('_', ' ')} title={expression.replace('_', ' ')}
     style={{ width: size, height: size, backgroundPosition: `${column * 25}% ${row * 50}%` }} />;
 }
 
@@ -31,7 +31,7 @@ export function Avatar({ m, expression, atmosphere, online, size = 36 }: {
   return (
     <span className="avatar" style={{ width: size, height: size, background: m?.color || '#555', fontSize: size * 0.42 }}>
       {m?.avatar ? <img src={`/api/files/${m.avatar}`} alt="" /> : (m?.nickname[0] || '?').toUpperCase()}
-      {face && <ExpressionFace expression={face} size={Math.max(20, size * 0.72)} />}
+      {face && <ExpressionFace expression={face} size={Math.max(20, size * 0.72)} overlay />}
       {online && <span className="dot" aria-label="en ligne" />}
     </span>
   );
