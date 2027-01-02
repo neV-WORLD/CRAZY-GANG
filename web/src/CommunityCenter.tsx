@@ -1,17 +1,20 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CalendarDays, Check, Clock3, ExternalLink, Megaphone, Newspaper, Plus, Radio, Send, Users, X } from 'lucide-react';
 import { api, upload } from './api';
+import { Modal } from './ui';
 import type { Me, Room } from './types';
 
 type Post = {
   id: string; kind: 'event' | 'announcement'; title: string; body: string; roomId: string | null;
-  imageId: string | null; startsAt: string | null; location: string; publishedAt: string;
+  imageId: string | null; startsAt: string | null; location: string; publishedAt: string | null; publishAt: string; pinnedAt: string | null;
   going: number; interested: number; myRsvp: 'going' | 'interested' | null; author: string;
 };
 type NewsItem = { id: number; title: string; summary: string; url: string; category: string; publishedAt: string | null; source: string; sourceId: string };
 type Source = { id: string; name: string; category: string; enabled: boolean; lastSyncedAt: string | null };
 type Proposal = { id: string; title: string; body: string; startsAt: string; location: string; createdAt: string; roomId: string | null; author: string };
+type ScheduledPost = { id: string; kind: 'event' | 'announcement'; title: string; body: string; publishAt: string; startsAt: string | null; location: string; roomId: string | null; author: string };
 
+const localDate = (value?: string | null) => { if (!value) return ''; const d = new Date(value); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 const dateLabel = (value?: string | null) => value
   ? new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
   : 'Date non précisée';
@@ -22,6 +25,8 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
   const [news, setNews] = useState<NewsItem[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [scheduled, setScheduled] = useState<ScheduledPost[]>([]);
+  const [editing, setEditing] = useState<Post | ScheduledPost | null>(null);
   const [category, setCategory] = useState('Toutes');
   const [draftKind, setDraftKind] = useState<'event' | 'announcement'>('event');
   const [busy, setBusy] = useState(false);
@@ -35,11 +40,12 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
       const data = await api<{ posts: Post[]; news: NewsItem[]; sources: Source[] }>('/community');
       setPosts(data.posts); setNews(data.news); setSources(data.sources);
       if (canManage) {
-        const [s, p] = await Promise.all([
+        const [s, p, q] = await Promise.all([
           api<Source[]>('/admin/news-sources'),
           api<Proposal[]>('/admin/community/proposals'),
+          api<ScheduledPost[]>('/admin/community/scheduled'),
         ]);
-        setSources(s); setProposals(p);
+        setSources(s); setProposals(p); setScheduled(q);
       }
       setError('');
     } catch (e) { setError((e as Error).message); }
@@ -93,6 +99,33 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
       setNotice(decision === 'approve' ? 'Événement approuvé.' : 'Proposition refusée.');
       await load();
     } catch (e) { setError((e as Error).message); }
+  }
+
+  async function togglePin(post: Post) {
+    try {
+      await api(`/admin/community/posts/${post.id}/pin`, 'POST', {});
+      setNotice(post.pinnedAt ? 'Annonce désépinglée.' : 'Annonce épinglée en tête du fil.');
+      await load();
+    } catch (e) { setError((e as Error).message); }
+  }
+
+  async function saveEdit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editing) return;
+    const f = new FormData(e.currentTarget);
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const kind = editing.kind;
+      await api(`/admin/community/posts/${editing.id}`, 'PATCH', {
+        title: f.get('title'), body: f.get('body'),
+        startsAt: kind === 'event' ? new Date(String(f.get('startsAt') || '')).toISOString() : null,
+        location: f.get('location'), roomId: f.get('roomId') || null,
+        ...(!('publishedAt' in editing && editing.publishedAt) && f.get('publishAt')
+          ? { publishAt: new Date(String(f.get('publishAt'))).toISOString() } : {}),
+      });
+      setEditing(null); setNotice('Publication mise à jour.'); await load();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
   }
 
   async function toggleSource(source: Source) {
@@ -177,12 +210,27 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
                 <button type="button" className={post.myRsvp === 'going' ? 'on' : ''} onClick={() => void respond(post, 'going')}><Check /> Je participe</button>
                 <button type="button" className={post.myRsvp === 'interested' ? 'on' : ''} onClick={() => void respond(post, 'interested')}>Intéressé</button>
               </div>}
-              {canManage && <button type="button" className="community-cancel" onClick={() => void cancelPost(post)}>Annuler</button>}
+              {canManage && <div className="community-admin-actions">
+                <button type="button" onClick={() => setEditing(post)}>Modifier</button>
+                {post.kind === 'announcement' && <button type="button" onClick={() => void togglePin(post)}>{post.pinnedAt ? 'Désépingler' : 'Épingler'}</button>}
+                <button type="button" className="community-cancel" onClick={() => void cancelPost(post)}>Annuler</button>
+              </div>}
             </footer>
           </article>)}
         </div>
         {!visiblePosts.length && <div className="community-empty"><CalendarDays /><b>Rien de programmé pour l’instant</b><span>Les publications apparaîtront ici après leur date de diffusion.</span></div>}
       </>}
+
+      {canManage && tab !== 'news' && <section className="community-panel">
+        <div className="community-section-head"><div><span>PLANIFICATION</span><h2>Publications programmées</h2><p>Ces publications ne seront visibles par les membres qu’à la date prévue.</p></div></div>
+        <div className="community-proposal-list">
+          {scheduled.map((item) => <article className="community-proposal" key={item.id}>
+            <div><b>{item.title}</b><small>{item.kind === 'event' ? 'Événement' : 'Annonce'} · Diffusion : {dateLabel(item.publishAt)}</small><p>{item.body}</p>{item.startsAt && <small>Événement : {dateLabel(item.startsAt)}</small>}</div>
+            <div><button type="button" onClick={() => setEditing({ ...item, imageId: null, publishedAt: null, pinnedAt: null, going: 0, interested: 0, myRsvp: null })}>Modifier</button><button type="button" onClick={() => void api(`/admin/community/posts/${item.id}`, 'DELETE').then(load).catch((e) => setError(e.message))}>Annuler</button></div>
+          </article>)}
+          {!scheduled.length && <p className="community-muted">Aucune publication en attente de diffusion.</p>}
+        </div>
+      </section>}
 
       {(canManage || tab === 'events') && <section className="community-panel community-create">
         <div className="community-section-head"><div><span>{canManage ? 'COMMAND CENTER' : 'PARTICIPATION DES MEMBRES'}</span><h2>{canManage ? 'Programmer une publication' : 'Proposer un événement'}</h2><p>{canManage ? 'Prépare une annonce ou un événement et choisis son moment de diffusion.' : 'Ta proposition sera examinée par l’administration avant publication.'}</p></div><Plus /></div>
@@ -213,6 +261,18 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
           {!proposals.length && <p className="community-muted">Aucune proposition en attente.</p>}
         </div>
       </section>}
+      {editing && <Modal title="Modifier la publication" onClose={() => setEditing(null)}>
+        <form className="community-create-form" onSubmit={saveEdit}>
+          <label>TITRE<input name="title" required minLength={3} maxLength={100} defaultValue={editing.title} /></label>
+          <label>DESCRIPTION<textarea name="body" required maxLength={3000} rows={4} defaultValue={editing.body} /></label>
+          {editing.kind === 'event' && <label>DATE DE L’ÉVÉNEMENT<input name="startsAt" type="datetime-local" required defaultValue={localDate(editing.startsAt)} /></label>}
+          <label>LIEU<input name="location" maxLength={160} defaultValue={editing.location} /></label>
+          <label>SALON CONCERNÉ<select name="roomId" defaultValue={editing.roomId || ''}><option value="">Toute la communauté</option>{rooms.filter((r) => r.kind !== 'dm').map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+          {(!('publishedAt' in editing) || !editing.publishedAt) && <label>DATE DE PUBLICATION<input name="publishAt" type="datetime-local" defaultValue={localDate(editing.publishAt)} /></label>}
+          <button className="primary" disabled={busy}><Check /> {busy ? 'Enregistrement…' : 'Enregistrer les modifications'}</button>
+        </form>
+      </Modal>}
+
     </div>
   );
 }
