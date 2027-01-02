@@ -77,14 +77,25 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
         room.on(sdk.RoomEvent.Disconnected, () => setStatus('Connexion interrompue'));
         await room.connect(call.serverUrl, call.token);
         if (cancelled) { await room.disconnect(); return; }
-        await room.localParticipant.setMicrophoneEnabled(true);
+        try {
+          await room.localParticipant.setMicrophoneEnabled(true);
+          setMuted(false);
+        } catch {
+          setMuted(true);
+          setError('Microphone indisponible. Vérifie les autorisations du navigateur.');
+        }
         if (call.kind === 'video') {
-          await room.localParticipant.setCameraEnabled(true);
-          const local = room.localParticipant.getTrackPublication(sdk.Track.Source.Camera)?.track;
-          if (local && media.current) {
-            const element = local.attach();
-            element.className = 'cg-call-video cg-call-self';
-            media.current.prepend(element);
+          try {
+            await room.localParticipant.setCameraEnabled(true);
+            const local = room.localParticipant.getTrackPublication(sdk.Track.Source.Camera)?.track;
+            if (local && media.current) {
+              const element = local.attach();
+              element.className = 'cg-call-video cg-call-self';
+              media.current.prepend(element);
+            }
+          } catch {
+            setCamera(false);
+            setError((current) => [current, 'Caméra indisponible : tu peux poursuivre en audio.'].filter(Boolean).join(' '));
           }
         }
         setStatus('Connecté');
@@ -104,13 +115,25 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
 
   const toggleMic = async () => {
     const next = !muted;
-    await roomRef.current?.localParticipant.setMicrophoneEnabled(!next);
-    setMuted(next);
+    try {
+      await roomRef.current?.localParticipant.setMicrophoneEnabled(!next);
+      setMuted(next);
+      setError('');
+    } catch {
+      setMuted(true);
+      setError('Accès au microphone refusé ou indisponible.');
+    }
   };
   const toggleCamera = async () => {
     const next = !camera;
-    await roomRef.current?.localParticipant.setCameraEnabled(next);
-    setCamera(next);
+    try {
+      await roomRef.current?.localParticipant.setCameraEnabled(next);
+      setCamera(next);
+      setError('');
+    } catch {
+      setCamera(false);
+      setError('Accès à la caméra refusé ou indisponible.');
+    }
   };
   const hangup = async () => {
     await roomRef.current?.disconnect();
