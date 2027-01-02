@@ -103,7 +103,7 @@ export function createHub(db: pg.Pool, config: Config) {
       const priority = (r: { user_id: string; prefs: Record<string, unknown> }) => who === null && r.prefs.priorityGroupNotifications === true;
       const wants = (r: { user_id: string; prefs: Record<string, unknown> }) => priority(r)
         || (levels.get(r.user_id) !== 'none' && (levels.get(r.user_id) !== 'mentions' || mentioned.includes(r.user_id)));
-      await Promise.allSettled(rows.filter((r) => (!who || who.has(r.user_id)) && !connected.has(r.user_id) && r.prefs.push !== false
+      await Promise.allSettled(rows.filter((r) => (!who || who.has(r.user_id)) && !connected.has(r.user_id) && r.prefs.push !== false && r.prefs.notify !== false
         && (r.prefs.dnd !== true || priority(r)) && wants(r))
         .map((r) => webpush.sendNotification(r.data, JSON.stringify({ title: 'CRAZY GANG', body: r.prefs.hidePreview ? 'Nouveau message' : title, roomId }), { TTL: 3600 })
           .catch(async (e) => { if (e.statusCode === 404 || e.statusCode === 410) await db.query('DELETE FROM push_subscriptions WHERE endpoint=$1', [r.endpoint]); })));
