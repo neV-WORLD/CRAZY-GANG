@@ -299,14 +299,18 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
       const room = (await db.query(`SELECT id FROM rooms WHERE id=$1 AND kind<>'dm' AND enabled=true`, [b.roomId])).rows[0];
       if (!room) fail(400, 'Salon de destination indisponible.');
     }
-    if (b.startsAt !== undefined && b.startsAt !== null && Date.parse(b.startsAt) <= Date.now()) {
-      fail(400, 'La nouvelle date de l’événement doit être dans le futur.');
-    }
-    if (b.publishAt !== undefined) {
-      const current = (await db.query('SELECT kind,starts_at AS "startsAt" FROM community_posts WHERE id=$1 AND cancelled_at IS NULL', [postId])).rows[0];
+    if (b.startsAt !== undefined || b.publishAt !== undefined) {
+      const current = (await db.query(
+        'SELECT kind,starts_at AS "startsAt",publish_at AS "publishAt" FROM community_posts WHERE id=$1 AND cancelled_at IS NULL',
+        [postId],
+      )).rows[0];
       if (!current) fail(404, 'Publication introuvable.');
       const startsAt = b.startsAt === undefined ? current.startsAt : b.startsAt;
-      if (current.kind === 'event' && startsAt && Date.parse(b.publishAt) >= new Date(startsAt).getTime()) {
+      const publishAt = b.publishAt === undefined ? current.publishAt : b.publishAt;
+      if (current.kind === 'event' && b.startsAt !== undefined && startsAt && new Date(startsAt).getTime() <= Date.now()) {
+        fail(400, 'La nouvelle date de l’événement doit être dans le futur.');
+      }
+      if (current.kind === 'event' && startsAt && publishAt && new Date(publishAt).getTime() >= new Date(startsAt).getTime()) {
         fail(400, 'La publication doit précéder le début de l’événement.');
       }
     }
