@@ -14,4 +14,4 @@ export type Me = {
   id: string; nickname: string; role: string; csrf: string; status: string; color: string; avatar: string | null; prefs: Prefs;
   permissions: Record<string, boolean>; limits: { maxFileSize: number; media: boolean; disabledTypes: string[]; allowNicknameChange: boolean }; vapidPublicKey: string | null;
 };
-export type Boot = { members: Member[]; rooms: Room[]; blocks: { id: string; kind: 'block' | 'mute' }[]; stickers: { id: string; name: string }[]; online: string[] };
+export type Boot = { groupName: string; members: Member[]; rooms: Room[]; blocks: { id: string; kind: 'block' | 'mute' }[]; stickers: { id: string; name: string }[]; online: string[] };

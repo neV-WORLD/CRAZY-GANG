@@ -200,8 +200,27 @@ describe('permissions et administration', () => {
   it('salons thématiques activables', async () => {
     const room = (await owner.req('/api/admin/overview')).body.rooms.find((r: any) => r.name === 'Gaming Zone');
     expect((await say(alice, room.id, 'gg')).status).toBe(404);
-    await owner.req(`/api/admin/rooms/${room.id}`, 'PATCH', { enabled: true });
+    await owner.req('/api/admin/rooms/' + room.id, 'PATCH', { enabled: true });
     expect((await say(alice, room.id, 'gg')).status).toBe(200);
+  });
+  it('nom du groupe et des salons : caractères Unicode décoratifs acceptés, contrôles rejetés', async () => {
+    expect((await owner.req('/api/status')).body.groupName).toBe('CRΛZYメGΛNG');
+    const groupName = 'CRΛZYメGΛNG ✦';
+    expect((await owner.req('/api/admin/settings', 'PATCH', { groupName })).status).toBe(200);
+    expect((await owner.req('/api/status')).body.groupName).toBe(groupName);
+    expect((await owner.req('/api/bootstrap')).body.groupName).toBe(groupName);
+    expect((await alice.req('/api/admin/settings', 'PATCH', { groupName })).status).toBe(403);
+    expect((await owner.req('/api/admin/settings', 'PATCH', { groupName: 'Nom' + String.fromCharCode(10) + 'interrompu' })).status).toBe(400);
+    const created = await owner.req('/api/admin/rooms', 'POST', { name: '乂 Otaku・Zone ✦' });
+    expect(created.status).toBe(200);
+    let room = (await owner.req('/api/admin/overview')).body.rooms.find((r: any) => r.name === '乂 Otaku・Zone ✦');
+    expect(room).toBeTruthy();
+    expect((await owner.req('/api/admin/rooms/' + room.id, 'PATCH', { name: '亗 NightメMode ☾' })).status).toBe(200);
+    room = (await owner.req('/api/admin/overview')).body.rooms.find((r: any) => r.id === room.id);
+    expect(room.name).toBe('亗 NightメMode ☾');
+    expect((await owner.req('/api/admin/rooms/' + room.id, 'PATCH', { name: 'A' + String.fromCharCode(10) + 'B' })).status).toBe(400);
+    expect((await owner.req('/api/admin/rooms/' + room.id, 'PATCH', { name: '😀'.repeat(41) })).status).toBe(400);
+    await owner.req('/api/admin/settings', 'PATCH', { groupName: 'CRΛZYメGΛNG' });
   });
 });
 

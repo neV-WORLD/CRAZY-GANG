@@ -722,3 +722,25 @@ button,input,textarea,select{font-family:inherit}
   .profile-theme-grid{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){.profile-avatar-orbit{animation:none}}
+
+
+/* Identité personnalisable et insertion de caractères Unicode décoratifs. */
+.admin-group-identity form{display:grid;gap:10px}
+.admin-symbol-picker{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
+.admin-symbol-picker>span{color:#8192a5;font:600 8px var(--font-mono);letter-spacing:.12em}
+.admin-symbol-picker>div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.admin-symbol-picker button{min-width:32px;min-height:32px;padding:4px 8px;border:1px solid rgba(125,148,173,.2);border-radius:8px;background:rgba(255,255,255,.035);font:600 14px var(--font-sans);color:#e5edf6}
+.admin-symbol-picker button:hover,.admin-symbol-picker button:focus-visible{border-color:var(--accent);background:var(--glow);color:var(--accent)}
+.admin-name-help{display:block;color:#8d9bad;font-size:9px;line-height:1.5}
+.admin-room-rename{display:grid;gap:8px;flex:1;min-width:0;padding:9px;border:1px solid rgba(125,148,173,.16);border-radius:10px;background:rgba(0,0,0,.14)}
+.admin-room-rename input{width:100%;min-width:0}
+.admin-room-rename-actions{display:flex;gap:6px}
+.admin-room-rename-actions button{flex:1}
+.admin-room-create-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.admin-room-create-foot button{flex:none}
+@media(max-width:760px){
+  .admin-room-create-foot{align-items:stretch;flex-direction:column}
+  .admin-room-create-foot button{width:100%}
+  .admin-symbol-picker{align-items:flex-start}
+  .admin-symbol-picker>div{gap:4px}
+}

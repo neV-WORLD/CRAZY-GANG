@@ -16,6 +16,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/api/status', async () => ({
     needsOwner: !(await db.query(`SELECT 1 FROM group_memberships WHERE role='owner'`)).rowCount,
+    groupName: (await ctx.settings.get()).groupName,
   }));
 
   app.post('/api/setup', async (req, reply) => {

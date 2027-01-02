@@ -21,7 +21,7 @@ function App() {
     document.documentElement.dataset.theme = me?.prefs.theme || 'holo';
     document.documentElement.classList.toggle('calm', !!me?.prefs.reduceMotion);
   }, [me]);
-  if (me === undefined) return <div className="boot"><img src="/logo.svg" alt="" width="120" height="120" /><p>{waking ? 'Réveil du serveur… jusqu’à une minute.' : 'CRAZY GANG'}</p></div>;
+  if (me === undefined) return <div className="boot"><img src="/logo.svg" alt="" width="120" height="120" /><p>{waking ? 'Réveil du serveur… jusqu’à une minute.' : 'CRΛZYメGΛNG'}</p></div>;
   return me ? <Chat me={me} reload={load} onLogout={() => setMe(null)} /> : <Gate onDone={load} />;
 }
 createRoot(document.getElementById('root')!).render(<App />);

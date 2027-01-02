@@ -38,7 +38,7 @@ export function Home({ me, boot, online, activity, title, open, go, invite, dm }
         <div className="orb" aria-hidden="true" />
         <div className="hero-mark"><img src="/logo.svg" alt="" width="64" height="64" /></div>
         <div className="hero-copy">
-          <span className="hero-kicker"><i className="live-led" /> QG PRIVÉ · RÉSEAU EN DIRECT</span>
+          <span className="hero-kicker"><i className="live-led" /> QG PRIVÉ · {boot.groupName}</span>
           <h1>Salut {me.nickname}</h1>
           <p>Ton cercle, tes salons et tes échanges réunis au même endroit.</p>
         </div>

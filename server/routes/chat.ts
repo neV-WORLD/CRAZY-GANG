@@ -77,7 +77,7 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
     await markDelivered(db, hub, me.id);
     const blocks = (await db.query('SELECT blocked_id AS id, kind FROM blocked_users WHERE user_id=$1', [me.id])).rows;
     const stickers = (await db.query(`SELECT id, filename AS name FROM attachments WHERE purpose='sticker' AND status='ready' ORDER BY created_at`)).rows;
-    return { members, rooms, blocks, stickers, online: hub.online() };
+    return { groupName: (await ctx.settings.get()).groupName, members, rooms, blocks, stickers, online: hub.online() };
   });
 
   app.get('/api/rooms/:id/messages', async (req, reply) => {
