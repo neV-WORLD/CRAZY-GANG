@@ -210,6 +210,22 @@ test('PWA et tailles tablette / ordinateur', async ({ page }) => {
   await page.getByLabel('Secret personnel').fill('secret-du-boss');
   await page.getByRole('button', { name: 'Entrer' }).click();
   await expect(page.getByRole('heading', { name: 'Salut Boss' })).toBeVisible();
+  // Espace Profil : identité, téléversement d’un avatar et persistance après sauvegarde.
+  await page.getByRole('button', { name: 'Profil', exact: true }).click();
+  await expect(page.locator('.profile-shell')).toBeVisible();
+  await expect(page.locator('.profile-nav')).toBeVisible();
+  await page.getByTestId('profile-avatar-input').setInputFiles({
+    name: 'photo-profil.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+  });
+  await expect(page.getByTestId('profile-avatar-preview')).toBeVisible();
+  await expect.poll(() => page.getByTestId('profile-avatar-preview').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByRole('button', { name: 'Retirer', exact: true })).toBeVisible();
+  const savedAvatar = await page.evaluate(async () => (await (await fetch('/api/me')).json()).avatar);
+  expect(savedAvatar).toBeTruthy();
+  await page.screenshot({ path: `${SHOTS}/14-profil-identite.png` });
+  await page.getByRole('button', { name: 'Fermer' }).click();
   await page.setViewportSize({ width: 1366, height: 850 });
   await page.waitForTimeout(450);
   await page.screenshot({ path: `${SHOTS}/12-accueil-ordinateur.png` });
