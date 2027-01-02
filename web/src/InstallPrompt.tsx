@@ -65,6 +65,14 @@ export default function InstallPrompt() {
     };
   }, []);
 
+  // Keep the invitation brief so it never blocks normal use of the app.
+  // Opening the installation instructions pauses the automatic dismissal.
+  useEffect(() => {
+    if (!visible || showHelp) return;
+    const autoHideTimer = window.setTimeout(() => setVisible(false), 15000);
+    return () => window.clearTimeout(autoHideTimer);
+  }, [visible, showHelp]);
+
   const dismiss = () => {
     try {
       sessionStorage.setItem(DISMISSED_KEY, '1');
