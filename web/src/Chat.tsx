@@ -282,9 +282,9 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         <button className="extra" onClick={() => setView('install')}><span className="ico" aria-hidden="true"><Download /></span><small>Installer</small></button>
       </nav>
       {!connected && section !== 'messages' && <div className="offline top" role="status">{networkOnline ? 'Reconnexion au serveur…' : 'Hors ligne'}</div>}
-      {section === 'home' && <Home me={me} boot={boot} online={online} activity={activity || []} title={title} open={open} go={go} invite={() => setView('admin')} dm={dm} />}
+      {section === 'home' && <Home me={me} boot={boot} online={online} activity={activity || []} title={title} open={open} go={go} invite={() => setView('admin')} dm={dm} onProfile={setProfileId} />}
       {section === 'activity' && <ActivityPage items={activity} unread={unreadActivity} boot={boot} title={title} open={open} />}
-      {section === 'explore' && <Explore me={me} boot={boot} online={online} title={title} open={open} dm={dm} />}
+      {section === 'explore' && <Explore me={me} boot={boot} online={online} title={title} open={open} dm={dm} onProfile={setProfileId} />}
       {section === 'community' && <CommunityCenter key={communityVersion} me={me} rooms={boot.rooms} refreshKey={communityVersion} />}
       {section === 'messages' && <>
         <aside className="list">
