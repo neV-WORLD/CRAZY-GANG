@@ -24,7 +24,8 @@ export default function MemberProfile({ memberId, onClose, onMessage }: {
     <Modal title="Profil du membre" onClose={onClose}>
       {!profile && !error && <div className="member-profile-loading"><span className="skeleton" /><b>Chargement du profil…</b></div>}
       {error && <p className="error" role="alert">{error}</p>}
-      {profile && <div className="member-profile">
+      {profile && <>
+        <div className="member-profile">
         <section className="member-profile-hero" style={{ borderColor: `${profile.color}66` }}>
           <div className="member-profile-avatar">
             {profile.avatar ? <img src={`/api/files/${profile.avatar}`} alt={`Photo de ${profile.nickname}`} /> : <Avatar m={profile} size={88} />}
@@ -45,7 +46,7 @@ export default function MemberProfile({ memberId, onClose, onMessage }: {
           <small>Membre depuis le {new Date(profile.joinedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</small>
         </div>
         {!profile.isSelf && onMessage && <button className="primary member-profile-message" type="button" onClick={onMessage}>Envoyer un message</button>}
-      </div>}
+      </>}
     </Modal>
   );
 }
