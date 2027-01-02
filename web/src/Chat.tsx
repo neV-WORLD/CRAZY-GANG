@@ -115,7 +115,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   }, [load]);
 
   // File d'envoi : conservée localement, identifiant client unique, donc aucun doublon à la reprise.
-  const save = (next: Outgoing[]) => { queue.current = next; setPending(next); void writeOfflineQueue(me.id, next); };
+  const save = (next: Outgoing[]) => { queue.current = next; setPending(next); return writeOfflineQueue(me.id, next); };
   const flushing = useRef(false);
   const flush = useCallback(async () => {
     if (!queueReady || flushing.current) return;
@@ -136,7 +136,10 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   }, [notice, queueReady]); // eslint-disable-line
   const submit = (o: Outgoing) => {
     if (!queueReady) { notice('Préparation du stockage local… réessaie dans un instant.'); return; }
-    stick.current = true; save([...queue.current, o]); setReply(null); flush();
+    stick.current = true;
+    const next = [...queue.current, o];
+    setReply(null);
+    void save(next).then(() => flush()).catch(() => notice('Le message n’a pas pu être conservé sur cet appareil. Réessaie.'));
   };
   useEffect(() => { if (queueReady && connected && networkOnline) void flush(); }, [queueReady, connected, networkOnline, flush]);
 
