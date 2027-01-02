@@ -112,7 +112,12 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     return { ok: true };
   });
 
-  const roomBody = z.object({ name: z.string().trim().min(2).max(40), emoji: z.string().min(1).max(8), enabled: z.boolean() });
+  // Noms Unicode libres ; les commandes et contrôles bidirectionnels sont rejetés.
+  const displayName = z.string().transform((value) => value.normalize('NFC').trim())
+    .refine((value) => { const n = Array.from(value).length; return n >= 2 && n <= 40; }, 'Le nom doit compter de 2 à 40 caractères.')
+    .refine((value) => !/[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u.test(value), 'Les caractères de contrôle ne sont pas autorisés.')
+    .refine((value) => /[\p{L}\p{N}\p{P}\p{S}]/u.test(value), 'Le nom doit contenir au moins un caractère visible.');
+  const roomBody = z.object({ name: displayName, emoji: z.string().min(1).max(8), enabled: z.boolean() });
   app.post('/api/admin/rooms', async (req, reply) => {
     const me = await staff(req, reply, 'manage_rooms');
     const b = parse(roomBody.partial({ emoji: true, enabled: true }), req.body);
@@ -135,11 +140,13 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     const me = await owner(req, reply);
     const b = parse(z.object({
       storageLimit: z.number().int().positive().max(ctx.config.storageHardLimit), maxFileSize: z.number().int().positive().max(ctx.config.fileHardLimit),
+      groupName: displayName,
       messagesPerMinute: z.number().int().min(20).max(600), disabledTypes: z.array(z.string().max(5)).max(30), allowNicknameChange: z.boolean(),
     }).partial().strict(), req.body);
     for (const [k, v] of Object.entries(b)) await ctx.settings.set(k, v);
     await audit(me.id, 'settings.update', '', b);
     hub.broadcast('permission.updated', {});
+    if (b.groupName !== undefined) hub.broadcast('room.updated', {});
     return { ok: true };
   });
 

@@ -25,6 +25,7 @@ const narrow = () => matchMedia('(max-width:760px)').matches;
 
 export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => void; onLogout: () => void }) {
   const [boot, setBoot] = useState<Boot>();
+  useEffect(() => { document.title = boot?.groupName || 'CRΛZYメGΛNG'; }, [boot?.groupName]);
   const [roomId, setRoomId] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
   const [more, setMore] = useState(false);
@@ -246,7 +247,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   return (
     <div className={'app' + (section === 'messages' && conversation ? ' talking' : '')}>
       <nav className="rail" aria-label="Navigation principale">
-        <img className="logo" src="/logo.svg" alt="CRAZY GANG" width="42" height="42" />
+        <img className="logo" src="/logo.svg" alt={boot.groupName} width="42" height="42" />
         {NAV.map(([k, icon, label]) => <button key={k} className={section === k ? 'on' : ''} aria-current={section === k ? 'page' : undefined} onClick={() => go(k)}><span aria-hidden="true">{icon}</span><small>{label}</small>{badge(k)}</button>)}
         <button className="push" onClick={() => setView('settings')}><span aria-hidden="true">👤</span><small>Profil</small></button>
         {me.role !== 'member' && <button className="extra" onClick={() => setView('admin')}><span aria-hidden="true">🛡️</span><small>Admin</small></button>}

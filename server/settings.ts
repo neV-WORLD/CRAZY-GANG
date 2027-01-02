@@ -8,6 +8,7 @@ export function settings(db: pg.Pool, config: Config) {
       const s = Object.fromEntries(rows.map((r) => [r.key, r.value]));
       return {
         // Les réglages du propriétaire ne dépassent jamais les plafonds du déploiement.
+        groupName: (s.groupName ?? 'CRΛZYメGΛNG') as string,
         storageLimit: Math.min(s.storageLimit ?? config.storageHardLimit, config.storageHardLimit),
         maxFileSize: Math.min(s.maxFileSize ?? config.fileHardLimit, config.fileHardLimit),
         messagesPerMinute: (s.messagesPerMinute ?? 120) as number,

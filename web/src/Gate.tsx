@@ -2,14 +2,22 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from './api';
 import { InstallGuide } from './ui';
 
+const DEFAULT_GROUP_NAME = 'CRΛZYメGΛNG';
+
 export default function Gate({ onDone }: { onDone: () => void }) {
   const [invite, setInvite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') || '');
   const [mode, setMode] = useState<'login' | 'invite' | 'setup'>(invite ? 'invite' : 'login');
   const [info, setInfo] = useState<{ reset: boolean; nickname: string | null }>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [groupName, setGroupName] = useState(DEFAULT_GROUP_NAME);
 
-  useEffect(() => { api('/status').then((s) => s.needsOwner && setMode('setup')).catch(() => {}); }, []);
+  useEffect(() => {
+    api<{ needsOwner: boolean; groupName?: string }>('/status').then((s) => {
+      if (s.needsOwner) setMode('setup');
+      if (s.groupName) setGroupName(s.groupName);
+    }).catch(() => {});
+  }, []);
   useEffect(() => {
     if (mode === 'invite' && invite.length > 20) api('/invite/check', 'POST', { token: invite }).then(setInfo).catch((e) => setError(e.message));
   }, [mode]); // eslint-disable-line
@@ -32,7 +40,7 @@ export default function Gate({ onDone }: { onDone: () => void }) {
     <main className="gate">
       <div className="rings" aria-hidden />
       <img src="/logo.svg" alt="Emblème CG" width="132" height="132" />
-      <h1><span>CRAZY</span> <em>GANG</em></h1>
+      <h1 className="gate-wordmark"><span>{groupName}</span></h1>
       <p className="muted">One gang • One family • Crazy vibes</p>
       <form className="panel" onSubmit={submit}>
         <h2>{mode === 'login' ? 'Accès membre' : mode === 'setup' ? 'Créer le propriétaire' : info?.reset ? `Nouveau secret pour ${info.nickname}` : 'Rejoindre le gang'}</h2>

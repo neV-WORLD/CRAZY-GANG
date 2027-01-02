@@ -13,6 +13,14 @@ const SECTIONS = [
 
 const roleName = (role: string) => role === 'owner' ? 'Propriétaire' : role === 'admin' ? 'Administrateur' : 'Membre';
 const statusName = (status: string) => status === 'active' ? 'Actif' : status === 'suspended' ? 'Suspendu' : 'Retiré';
+const SPECIAL_NAME_SYMBOLS = ['メ', 'Λ', 'Ω', '乂', 'ツ', '彡', '亗', '々', '〆', '★', '✦', '♛', '•', '・', '×', '☾', '⟡', '꧁', '꧂'];
+
+function NameSymbolPicker({ onInsert }: { onInsert: (symbol: string) => void }) {
+  return <div className="admin-symbol-picker" aria-label="Caractères spéciaux">
+    <span>AJOUT RAPIDE</span>
+    <div>{SPECIAL_NAME_SYMBOLS.map((symbol) => <button key={symbol} type="button" aria-label={'Ajouter ' + symbol} title={'Ajouter ' + symbol} onClick={() => onInsert(symbol)}>{symbol}</button>)}</div>
+  </div>;
+}
 const dateLabel = (value: string) => new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 
 export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) {
@@ -20,8 +28,10 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
   const [d, setD] = useState<any>();
   const [msg, setMsg] = useState('');
   const [link, setLink] = useState('');
+  const [groupName, setGroupName] = useState('CRΛZYメGΛNG');
   const load = () => api('/admin/overview').then(setD).catch((e) => setMsg(e.message));
   useEffect(() => { load(); }, []);
+  useEffect(() => { if (d?.settings?.groupName) setGroupName(d.settings.groupName); }, [d?.settings?.groupName]);
   const act = (p: Promise<unknown>) => p.then(() => { setMsg('Modification enregistrée.'); load(); }).catch((e) => setMsg(e.message));
   const invite = (body: object) => api('/admin/invitations', 'POST', body).then((r) => { setLink(location.origin + r.path); setMsg('Invitation créée.'); load(); }).catch((e) => setMsg(e.message));
   const can = me.permissions;
@@ -67,7 +77,7 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
           </div>
           <div className="admin-hero-main">
             <div className="admin-hero-copy">
-              <span className="admin-eyebrow">COMMAND CENTER · NEV NETWORK</span>
+              <span className="admin-eyebrow">COMMAND CENTER · {d.settings.groupName}</span>
               <h1>Contrôle du <em>Gang.</em></h1>
               <p>Le centre de pilotage de votre communauté.</p>
             </div>
@@ -92,7 +102,7 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
 
         <nav className="admin-nav" aria-label="Sections administration">
           {SECTIONS.map((s, i) => (
-            <button key={s.id} type="button" className={tab === s.id ? 'admin-nav-item on' : 'admin-nav-item'} aria-pressed={tab === s.id} onClick={() => setTab(s.id)}>
+            <button key={s.id} type="button" className={tab === s.id ? 'admin-nav-item on' : 'admin-nav-item'} aria-label={s.id} title={s.hint} aria-pressed={tab === s.id} onClick={() => setTab(s.id)}>
               <span className="admin-nav-icon">{s.icon}</span>
               <span className="admin-nav-copy"><b>{s.id}</b><small>{s.hint}</small></span>
               <span className="admin-nav-index">0{i + 1}</span>
@@ -163,6 +173,15 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
         </>}
 
         {tab === 'Salons' && (can.manage_rooms ? <>
+          {me.role === 'owner' && <section className="admin-panel admin-group-identity">
+            <div className="admin-panel-heading"><span className="admin-panel-icon">✦</span><div><h3>Identité du groupe</h3><p>Le nom affiché dans l’application et sur l’écran de connexion.</p></div></div>
+            <form onSubmit={(e) => { e.preventDefault(); act(api('/admin/settings', 'PATCH', { groupName })); }}>
+              <label>NOM DU GROUPE<input aria-label="Nom du groupe" value={groupName} onChange={(e) => setGroupName(e.target.value)} maxLength={80} /></label>
+              <NameSymbolPicker onInsert={(symbol) => setGroupName((value) => value + symbol)} />
+              <small className="admin-name-help">De 2 à 40 caractères Unicode : lettres stylisées, symboles et emoji acceptés.</small>
+              <button className="primary admin-primary" aria-label="Enregistrer le nom du groupe">Enregistrer le nom du groupe <span>↗</span></button>
+            </form>
+          </section>}
           <div className="admin-room-grid">
             {d.rooms.filter((r: any) => r.kind === 'theme').map((r: any, i: number) => <article key={r.id} className="admin-room-card">
               <div className="admin-room-card-top"><span className="admin-room-icon">{r.emoji}</span><span className={r.enabled ? 'admin-room-state is-active' : 'admin-room-state'}><i />{r.enabled ? 'OUVERT' : 'FERMÉ'}</span></div>

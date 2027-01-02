@@ -51,6 +51,14 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
     links.push(await a.getByTestId('invite-link').inputValue());
   }
   expect(links[0]).not.toBe(links[1]);
+  await a.getByRole('button', { name: /Salons/ }).click();
+  const identity = a.locator('.admin-group-identity');
+  const groupNameInput = identity.getByRole('textbox', { name: 'Nom du groupe' });
+  await groupNameInput.fill('CRΛZY');
+  await identity.getByRole('button', { name: 'Ajouter メ' }).click();
+  await expect(groupNameInput).toHaveValue('CRΛZYメ');
+  await identity.getByRole('button', { name: 'Enregistrer le nom du groupe' }).click();
+  await expect.poll(() => a.title()).toBe('CRΛZYメ');
   await a.getByRole('button', { name: 'Fermer' }).click();
 
   await b.goto(links[0]);
