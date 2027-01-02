@@ -120,7 +120,15 @@ export async function api<T = any>(path: string, method = 'GET', body?: unknown,
     throw error;
   }
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(r.status, data.error || 'Erreur réseau');
+  if (!r.ok) {
+    // A sleeping service may answer with 502/503 instead of a rejected network request.
+    // Never hide authentication or authorization failures behind a local cached identity.
+    if (method === 'GET' && r.status >= 500 && cacheable(path)) {
+      const cached = await readOffline(path);
+      if (cached !== undefined) return cached as T;
+    }
+    throw new ApiError(r.status, data.error || 'Erreur réseau');
+  }
   if (method === 'GET' && cacheable(path)) {
     const userId = path === '/me' && data?.id ? String(data.id) : safeGet('cg-offline-user');
     if (path === '/me' && data?.id) {
