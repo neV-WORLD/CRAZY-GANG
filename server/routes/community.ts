@@ -123,15 +123,19 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.patch('/api/admin/appearance/global', async (req, reply) => {
     const me = await staff(req, reply, 'manage_rooms');
-    const b = parse(z.object({ attachmentId: uuid.nullable() }).strict(), req.body);
+    const b = parse(z.object({
+      attachmentId: uuid.nullable(),
+      position: z.enum(['center','top','bottom','left','right','top left','top right','bottom left','bottom right']).default('center'),
+      size: z.enum(['cover','contain']).default('cover'),
+    }).strict(), req.body);
     if (b.attachmentId) {
       const a = (await db.query(
         `SELECT id FROM attachments WHERE id=$1 AND purpose='background' AND status='ready'`, [b.attachmentId])).rows[0];
       if (!a) fail(400, 'Image de fond indisponible.');
     }
     await db.query(
-      `UPDATE app_appearance SET global_background_attachment_id=$1,updated_by=$2,updated_at=now() WHERE singleton=true`,
-      [b.attachmentId, me.id]);
+      `UPDATE app_appearance SET global_background_attachment_id=$1,background_position=$2,background_size=$3,updated_by=$4,updated_at=now() WHERE singleton=true`,
+      [b.attachmentId, b.position, b.size, me.id]);
     await audit(me.id, 'appearance.global', b.attachmentId || 'reset');
     hub.broadcast('room.updated', {});
     return { ok: true };
@@ -140,7 +144,11 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
   app.patch('/api/admin/appearance/rooms/:id', async (req, reply) => {
     const me = await staff(req, reply, 'manage_rooms');
     const roomId = id(req);
-    const b = parse(z.object({ attachmentId: uuid.nullable() }).strict(), req.body);
+    const b = parse(z.object({
+      attachmentId: uuid.nullable(),
+      position: z.enum(['center','top','bottom','left','right','top left','top right','bottom left','bottom right']).default('center'),
+      size: z.enum(['cover','contain']).default('cover'),
+    }).strict(), req.body);
     const room = (await db.query(`SELECT id FROM rooms WHERE id=$1 AND kind<>'dm'`, [roomId])).rows[0];
     if (!room) fail(404, 'Salon introuvable.');
     if (b.attachmentId) {
@@ -148,10 +156,10 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
         `SELECT id FROM attachments WHERE id=$1 AND purpose='background' AND status='ready'`, [b.attachmentId])).rows[0];
       if (!a) fail(400, 'Image de fond indisponible.');
       await db.query(
-        `INSERT INTO room_appearance(room_id,background_attachment_id,updated_by)
-         VALUES($1,$2,$3) ON CONFLICT(room_id) DO UPDATE
-         SET background_attachment_id=$2,updated_by=$3,updated_at=now()`,
-        [roomId, b.attachmentId, me.id]);
+        `INSERT INTO room_appearance(room_id,background_attachment_id,background_position,background_size,updated_by)
+         VALUES($1,$2,$3,$4,$5) ON CONFLICT(room_id) DO UPDATE
+         SET background_attachment_id=$2,background_position=$3,background_size=$4,updated_by=$5,updated_at=now()`,
+        [roomId, b.attachmentId, b.position, b.size, me.id]);
     } else {
       await db.query('DELETE FROM room_appearance WHERE room_id=$1', [roomId]);
     }
