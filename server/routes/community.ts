@@ -163,6 +163,57 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     publishAt: z.string().datetime().optional(),
   }).strict();
 
+  app.post('/api/community/proposals', async (req, reply) => {
+    const me = await ctx.auth(req, reply);
+    limit(`event-proposal:${me.id}`, 3, 24 * 60 * 60_000);
+    const b = parse(z.object({
+      title: displayText(100, 3), body: displayText(3000, 1),
+      startsAt: z.string().datetime(), location: z.string().trim().max(160).default(''),
+      roomId: uuid.nullable().optional(),
+    }).strict(), req.body);
+    if (Date.parse(b.startsAt) <= Date.now()) fail(400, 'La date proposée doit être dans le futur.');
+    if (b.roomId) {
+      const room = (await db.query(`SELECT id FROM rooms WHERE id=$1 AND kind<>'dm' AND enabled=true`, [b.roomId])).rows[0];
+      if (!room) fail(400, 'Salon de destination indisponible.');
+    }
+    const proposal = (await db.query(
+      `INSERT INTO community_posts(kind,approval_status,title,body,room_id,starts_at,location,publish_at,created_by)
+       VALUES('event','pending',$1,$2,$3,$4,$5,now(),$6) RETURNING id`,
+      [b.title, b.body, b.roomId ?? null, b.startsAt, b.location, me.id])).rows[0];
+    await audit(me.id, 'community.event.propose', proposal.id);
+    hub.broadcast('community.updated', {});
+    return { ok: true, id: proposal.id };
+  });
+
+  app.get('/api/admin/community/proposals', async (req, reply) => {
+    await staff(req, reply, 'manage_rooms');
+    return (await db.query(
+      `SELECT p.id,p.title,p.body,p.starts_at AS "startsAt",p.location,p.created_at AS "createdAt",
+              p.room_id AS "roomId",u.nickname AS author
+         FROM community_posts p JOIN users u ON u.id=p.created_by
+        WHERE p.kind='event' AND p.approval_status='pending' AND p.cancelled_at IS NULL
+        ORDER BY p.created_at ASC LIMIT 100`,
+    )).rows;
+  });
+
+  app.post('/api/admin/community/proposals/:id/decision', async (req, reply) => {
+    const me = await staff(req, reply, 'manage_rooms');
+    const proposalId = id(req);
+    const b = parse(z.object({ decision: z.enum(['approve', 'reject']) }).strict(), req.body);
+    const approved = b.decision === 'approve';
+    const updated = await db.query(
+      `UPDATE community_posts SET approval_status=$2,
+          published_at=CASE WHEN $3::boolean AND publish_at<=now() THEN now() ELSE NULL END,
+          updated_at=now()
+        WHERE id=$1 AND kind='event' AND approval_status='pending' AND cancelled_at IS NULL
+        RETURNING id`,
+      [proposalId, approved ? 'approved' : 'rejected', approved]);
+    if (!updated.rowCount) fail(404, 'Proposition introuvable ou déjà traitée.');
+    await audit(me.id, approved ? 'community.event.approve' : 'community.event.reject', proposalId);
+    hub.broadcast('community.updated', {});
+    return { ok: true };
+  });
+
   app.post('/api/admin/community/posts', async (req, reply) => {
     const me = await staff(req, reply, 'manage_rooms');
     const b = parse(postInput, req.body);
@@ -232,7 +283,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
               (SELECT count(*)::int FROM event_rsvps r WHERE r.post_id=p.id AND r.status='interested') AS interested,
               (SELECT status FROM event_rsvps r WHERE r.post_id=p.id AND r.user_id=$1) AS "myRsvp"
          FROM community_posts p LEFT JOIN users u ON u.id=p.created_by
-        WHERE p.published_at IS NOT NULL AND p.cancelled_at IS NULL
+        WHERE p.published_at IS NOT NULL AND p.approval_status='approved' AND p.cancelled_at IS NULL
         ORDER BY CASE WHEN p.kind='event' THEN 0 ELSE 1 END, p.starts_at ASC NULLS LAST, p.published_at DESC
         LIMIT 100\`, [me.id])).rows;
     const news = (await db.query(
@@ -329,7 +380,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
   const publishDue = async () => {
     const due = await db.query(
       \`UPDATE community_posts SET published_at=now(),updated_at=now()
-        WHERE published_at IS NULL AND publish_at<=now() AND cancelled_at IS NULL
+        WHERE published_at IS NULL AND approval_status='approved' AND publish_at<=now() AND cancelled_at IS NULL
         RETURNING id,kind\`,
     );
     if (due.rowCount) hub.broadcast('community.updated', { posts: due.rows });
