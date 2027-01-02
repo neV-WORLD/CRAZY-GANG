@@ -114,7 +114,7 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
             <form className="admin-invite-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); invite({ label: f.get('label'), hours: Number(f.get('hours')) }); }}>
               <label>DESTINATAIRE<input name="label" placeholder="Ex. : Nouveau membre" aria-label="Libellé de l’invitation" /></label>
               <label>VALIDITÉ<select name="hours" aria-label="Durée"><option value="24">24 heures</option><option value="72">3 jours</option><option value="168">7 jours</option></select></label>
-              <button className="primary admin-primary">Créer l’accès <span>↗</span></button>
+              <button className="primary admin-primary">Créer une invitation <span>↗</span></button>
             </form>
             {link && <div className="admin-invite-result"><div><b>Invitation prête</b><small>Lien à usage unique · affiché une seule fois</small></div><input readOnly value={link} data-testid="invite-link" onFocus={(e) => e.target.select()} /><button type="button" onClick={() => navigator.clipboard.writeText(link).then(() => setMsg('Lien copié.'))}>Copier le lien</button></div>}
           </section>}
