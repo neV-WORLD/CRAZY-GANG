@@ -3,51 +3,57 @@
 ## Architecture
 
 - CRAZY GANG reste l'autorité pour l'identité, les conversations et les permissions.
-- Le backend Render vérifie la session CRAZY GANG et l'accès au salon avant de délivrer un jeton LiveKit temporaire.
-- LiveKit Cloud transporte l'audio et la vidéo. Les médias ne transitent pas par le serveur web Render ni par PostgreSQL.
-- Le navigateur charge le client officiel `livekit-client` à la demande depuis le CDN jsDelivr, version épinglée `2.26.3`.
-- Les identifiants LiveKit ne doivent jamais être placés dans le navigateur, dans le dépôt, dans les journaux ou dans un message.
+- Le backend vérifie la session CRAZY GANG et l'accès à la conversation avant de délivrer un jeton LiveKit temporaire.
+- LiveKit Cloud transporte l'audio et la vidéo ; les médias ne transitent pas par Render ni PostgreSQL.
+- Le navigateur charge le client officiel `livekit-client` depuis jsDelivr, version épinglée `2.26.3`.
+- Les secrets API restent exclusivement côté serveur.
 
-## Configuration requise
+## Configuration
 
-Variables serveur à ajouter dans Render > Environment :
+Projet LiveKit : `p_02maa3r6p17`, URL `wss://crazy-gang-ee2oh3ho.livekit.cloud`, région de données UE (Francfort).
 
-- `LIVEKIT_URL` : `wss://crazy-gang-ee2oh3ho.livekit.cloud`
-- `LIVEKIT_API_KEY` : clé API dédiée au backend CRAZY GANG.
-- `LIVEKIT_API_SECRET` : secret correspondant.
+Le 2 janvier 2027, Render a confirmé la présence des trois variables nécessaires :
+- `LIVEKIT_URL`
+- `LIVEKIT_API_KEY`
+- `LIVEKIT_API_SECRET`
 
-Le projet LiveKit est configuré avec la région de données `eu` (Union européenne / Francfort) et l'URL de serveur ci-dessus. Le routage média reste mondial pour privilégier le chemin réseau le plus proche ; le forcer en Europe est une option de conformité distincte qui peut augmenter la latence et nécessite une offre LiveKit supérieure.
+Seuls les noms des variables ont été vérifiés ; leurs valeurs ne sont ni lues ni exposées dans les journaux ou dans GitHub.
 
-La connexion OAuth disponible pour cette mission autorise la lecture du projet, mais LiveKit a refusé la création d'une clé API par l'API OAuth. Aucune clé personnelle n'a été réutilisée. Il faut générer une clé de service dédiée depuis l'environnement local avec la procédure LiveKit indiquée par le CLI, puis copier ses valeurs directement dans Render. Ne jamais communiquer le secret dans ChatGPT ni le commiter.
+## Fonctionnalités de cette première tranche
 
-## Fonctionnalités incluses dans cette première tranche
+- Appels audio et vidéo depuis les salons et les conversations privées.
+- Invitations en temps réel aux membres connectés, avec acceptation et refus.
+- Commandes microphone, caméra et raccrochage.
+- Repli audio si l'accès caméra est refusé.
+- Jetons JWT signés côté serveur, valables dix minutes, avec identité temporaire.
+- Publication limitée aux pistes microphone et caméra ; pas de partage d'écran.
+- Salle média LiveKit isolée pour chaque appel.
 
-- Appels audio et vidéo depuis un salon ou une conversation privée.
-- Invitation en temps réel des membres connectés.
-- Acceptation / refus d'un appel entrant.
-- Commandes micro, caméra et raccrochage.
-- Jetons à durée limitée, identité LiveKit propre à chaque connexion.
-- Vérification côté serveur que l'utilisateur est membre de la conversation avant de recevoir un jeton.
-- Une salle média LiveKit isolée par appel.
-- Fin d'appel propagée aux participants.
+## Limites et contrôles encore nécessaires
 
-## Limites actuelles / validations nécessaires
+- Aucun essai réel multi-appareils ou sur réseau mobile n'a encore été réalisé.
+- Les appels entrants ne disposent pas encore d'une notification push dédiée.
+- Pas d'enregistrement, d'historique détaillé, de partage d'écran ni de salles vocales permanentes.
+- Une session d'appel expire au bout de deux heures si elle n'est pas terminée.
+- Le SDK navigateur dépend du CDN jsDelivr.
 
-- Aucun test réel multi-appareils ou sur réseau mobile n'a encore été exécuté.
-- Le secret de service LiveKit n'est pas encore configuré dans Render ; les appels répondront donc `503` tant que les trois variables ne sont pas présentes.
-- Les appels entrants sont signalés aux membres connectés ; une notification push dédiée aux appels n'est pas encore incluse.
-- Pas encore de partage d'écran, enregistrement, historique détaillé, appel de groupe planifié ou salles vocales permanentes.
-- Les appels actifs expirent au bout de deux heures si aucun participant ne les termine.
-- Le SDK navigateur est chargé à la demande depuis jsDelivr ; la disponibilité du CDN est donc une dépendance de cette bêta.
+## État de publication au 2 janvier 2027
 
-## Ordre de validation avant publication
+- Branche de travail : `feature/livekit-calls`.
+- PR #3 reste en brouillon ; elle cible `feature/plateforme-immersive`.
+- La divergence de branche a été résolue par un commit de fusion, sans modification de `main`.
+- Le CI du commit précédent `4f0299d` a réussi (typecheck, tests, build et E2E). Le commit de fusion suivant doit encore recevoir son propre contrôle CI.
+- Les migrations 002 et 003 ne sont pas encore appliquées à la base de production.
+- Aucun déploiement Render ni changement de données de production n'a été effectué.
 
-1. Ajouter la clé de service dédiée à Render, sans l'exposer dans GitHub.
-2. Lancer le CI de la branche et corriger toute erreur.
-3. Tester deux comptes sur deux appareils dans un appel audio privé.
-4. Tester vidéo, refus, raccrochage, changement Wi-Fi / données mobiles et permissions caméra / microphone.
-5. Répéter avec un salon de groupe et plusieurs participants.
-6. Vérifier qu'un compte extérieur au salon privé reçoit un refus serveur.
-7. Publier uniquement après les contrôles de sécurité et de stockage documentés dans `docs/PORTES-DE-PUBLICATION.md`.
+## Porte de publication
 
-Aucun changement de production n'est effectué par cette branche.
+Avant toute intégration dans `main` :
+1. Obtenir un CI vert sur le dernier commit.
+2. Intégrer ensemble les changements Neon et le correctif RLS des PR #1 et #2 ; ne jamais publier la PR #1 seule.
+3. Vérifier le rôle PostgreSQL utilisé par Render et exécuter les migrations avec le rôle propriétaire.
+4. Confirmer les identifiants de stockage Neon dans Render si l'envoi de médias doit rester actif.
+5. Tester deux comptes sur des appareils distincts : appel audio, appel vidéo, refus, raccrochage, permissions caméra/micro et réseau mobile.
+6. Tester les appels de groupe et vérifier qu'un utilisateur non autorisé ne peut pas rejoindre une conversation privée.
+
+La configuration LiveKit est prête dans Render ; le code d'appel n'est pas encore en production.
