@@ -132,6 +132,8 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         else if (type === 'member.session_revoked') onLogout();
         else if (type === 'call.incoming') {
           if (data.callerId !== meRef.current.id && !activeCallRef.current) setIncomingCall(data);
+        } else if (type === 'call.declined') {
+          notice(`${data.nickname || 'Un membre'} a refusé l’appel.`);
         } else if (type === 'call.ended') {
           setIncomingCall((c) => c?.callId === data.callId ? null : c);
           setActiveCall((c) => c?.callId === data.callId ? null : c);
@@ -219,6 +221,12 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
     try { const call = await api<LiveCall>(`/rooms/${roomId}/calls`, 'POST', { kind }); setIncomingCall(null); setActiveCall(call); }
     catch (e) { fail(e); }
   };
+  const declineCall = async () => {
+    if (!incomingCall) return;
+    const callId = incomingCall.callId;
+    setIncomingCall(null);
+    try { await api(`/calls/${callId}/decline`, 'POST', {}); } catch (e) { fail(e); }
+  };
   const acceptCall = async () => {
     if (!incomingCall || activeCallRef.current) return;
     try {
@@ -303,7 +311,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
           <h2>Appel {incomingCall.kind === 'video' ? 'vidéo' : 'audio'} entrant</h2>
           <p>{incomingCall.callerName || 'Un membre'} t’appelle.</p>
           <div className="cg-call-actions">
-            <button className="danger" onClick={() => setIncomingCall(null)}>Refuser</button>
+            <button className="danger" onClick={() => void declineCall()}>Refuser</button>
             <button className="primary" onClick={() => void acceptCall()}>Décrocher</button>
           </div>
         </section>
