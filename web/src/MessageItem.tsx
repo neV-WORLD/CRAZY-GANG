@@ -16,7 +16,7 @@ function rich(text: string, nick: string, members: Member[]): ReactNode[] {
   const source = names.map(escapeMention).join('|');
   const mention = source ? new RegExp('(^|[\\s([{])@(' + source + ')(?=$|[^\\p{L}\\p{N}_])', 'giu') : null;
   const parts = text.split(/(https?:\/\/[^\s<]+)/giu);
-  return parts.flatMap((part, partIndex) => {
+  return parts.flatMap<ReactNode>((part, partIndex): ReactNode[] => {
     if (/^https?:\/\//i.test(part)) return [<a key={'url-' + partIndex} href={part} target="_blank" rel="noopener noreferrer">{part}</a>];
     if (!mention) return [part];
     const nodes: ReactNode[] = [];
