@@ -23,6 +23,7 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
   const [sources, setSources] = useState<Source[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [category, setCategory] = useState('Toutes');
+  const [draftKind, setDraftKind] = useState<'event' | 'announcement'>('event');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -44,6 +45,7 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
     } catch (e) { setError((e as Error).message); }
   }
   useEffect(() => { void load(); }, [refreshKey]); // eslint-disable-line
+  useEffect(() => { setDraftKind(tab === 'announcements' ? 'announcement' : 'event'); }, [tab]);
 
   async function respond(post: Post, status: 'going' | 'interested') {
     try {
@@ -57,10 +59,10 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
     const form = e.currentTarget, f = new FormData(form);
     setBusy(true); setError(''); setNotice('');
     try {
-      const kind = String(f.get('kind') || 'event') as 'event' | 'announcement';
+      const kind = canManage ? String(f.get('kind') || draftKind) as 'event' | 'announcement' : 'event';
       if (!canManage) {
         await api('/community/proposals', 'POST', {
-          title: f.get('title'), body: f.get('body'), startsAt: new Date(String(f.get('startsAt'))).toISOString(),
+          title: f.get('title'), body: f.get('body'), startsAt: new Date(String(f.get('startsAt') || '')).toISOString(),
           location: f.get('location'), roomId: f.get('roomId') || null,
         });
         setNotice('Proposition transmise à l’administration pour validation.');
@@ -74,7 +76,7 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
         await api('/admin/community/posts', 'POST', {
           kind, title: f.get('title'), body: f.get('body'), location: f.get('location'),
           roomId: f.get('roomId') || null, imageId,
-          startsAt: kind === 'event' ? new Date(String(f.get('startsAt'))).toISOString() : null,
+          startsAt: kind === 'event' ? new Date(String(f.get('startsAt') || '')).toISOString() : null,
           publishAt: f.get('publishAt') ? new Date(String(f.get('publishAt'))).toISOString() : undefined,
         });
         setNotice('Publication enregistrée. Sa programmation sera respectée.');
@@ -185,11 +187,11 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
       {(canManage || tab === 'events') && <section className="community-panel community-create">
         <div className="community-section-head"><div><span>{canManage ? 'COMMAND CENTER' : 'PARTICIPATION DES MEMBRES'}</span><h2>{canManage ? 'Programmer une publication' : 'Proposer un événement'}</h2><p>{canManage ? 'Prépare une annonce ou un événement et choisis son moment de diffusion.' : 'Ta proposition sera examinée par l’administration avant publication.'}</p></div><Plus /></div>
         <form className="community-create-form" onSubmit={create}>
-          {canManage && <label>TYPE DE PUBLICATION<select name="kind" defaultValue={tab === 'announcements' ? 'announcement' : 'event'}><option value="event">Événement</option><option value="announcement">Annonce</option></select></label>}
+          {canManage && <label>TYPE DE PUBLICATION<select name="kind" value={draftKind} onChange={(e) => setDraftKind(e.target.value as 'event' | 'announcement')}><option value="event">Événement</option><option value="announcement">Annonce</option></select></label>}
           <label>TITRE<input name="title" required minLength={3} maxLength={100} placeholder="Nom de l’événement ou de l’annonce" /></label>
           <label>DESCRIPTION<textarea name="body" required minLength={1} maxLength={3000} rows={4} placeholder="Donne les informations utiles…" /></label>
           <div className="community-form-grid">
-            <label>DATE DE L’ÉVÉNEMENT<input name="startsAt" type="datetime-local" required /></label>
+            {(!canManage || draftKind === 'event') && <label>DATE DE L’ÉVÉNEMENT<input name="startsAt" type="datetime-local" required /></label>}
             <label>LIEU / SALON<input name="location" maxLength={160} placeholder="Ex. : En ligne, QG Gaming…" /></label>
           </div>
           <label>SALON CONCERNÉ<select name="roomId" defaultValue=""><option value="">Toute la communauté</option>{rooms.filter((r) => r.kind !== 'dm').map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
