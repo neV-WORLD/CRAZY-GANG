@@ -10,6 +10,7 @@ END $$;
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '';
 ALTER TABLE invitations ADD COLUMN IF NOT EXISTS target_nickname_key text;
+ALTER TABLE invitations ADD COLUMN IF NOT EXISTS target_nickname text;
 
 ALTER TABLE attachments DROP CONSTRAINT IF EXISTS attachments_purpose_check;
 ALTER TABLE attachments ADD CONSTRAINT attachments_purpose_check
