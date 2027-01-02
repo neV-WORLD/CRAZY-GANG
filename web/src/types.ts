@@ -9,7 +9,7 @@ export type Message = {
 };
 export type Activity = { id: number; kind: 'mention' | 'reply' | 'dm' | 'reaction'; roomId: string; messageId: string; seq: number; actorId: string; emoji: string | null; at: string; read: boolean; preview: string | null };
 export type Prefs = { theme?: 'holo' | 'ember'; sound?: boolean; notify?: boolean; push?: boolean; presence?: boolean; dataSaver?: boolean; compress?: boolean; reduceMotion?: boolean; expression?: string;
-  readReceipts?: boolean; hidePreview?: boolean; dnd?: boolean; soundOpenRoom?: boolean; soundDm?: boolean; soundRoom?: boolean; soundMention?: boolean; soundActivity?: boolean; volume?: number; quietStart?: string; quietEnd?: string };
+  readReceipts?: boolean; hidePreview?: boolean; dnd?: boolean; priorityGroupNotifications?: boolean; soundOpenRoom?: boolean; soundDm?: boolean; soundRoom?: boolean; soundMention?: boolean; soundActivity?: boolean; volume?: number; quietStart?: string; quietEnd?: string };
 export type Me = {
   id: string; nickname: string; role: string; csrf: string; status: string; color: string; avatar: string | null; prefs: Prefs;
   permissions: Record<string, boolean>; limits: { maxFileSize: number; media: boolean; disabledTypes: string[]; allowNicknameChange: boolean }; vapidPublicKey: string | null;
