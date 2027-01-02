@@ -19,6 +19,7 @@ import { callRoutes } from './routes/calls.js';
 import { markDelivered } from './notify.js';
 import { mediaRoutes } from './routes/media.js';
 import { adminRoutes } from './routes/admin.js';
+import { communityRoutes } from './routes/community.js';
 import { settings } from './settings.js';
 
 export type Ctx = ReturnType<typeof createContext>;
@@ -106,6 +107,7 @@ export async function buildApp(db: pg.Pool, config: Config) {
   ctx.hub.hooks.delivered = (userId, roomId) => markDelivered(db, ctx.hub, userId, roomId);
   mediaRoutes(app, ctx);
   adminRoutes(app, ctx);
+  communityRoutes(app, ctx);
   app.get('/ws', { websocket: true }, (socket, req) => ctx.hub.connect(socket as any, req));
 
   const here = path.dirname(fileURLToPath(import.meta.url));
