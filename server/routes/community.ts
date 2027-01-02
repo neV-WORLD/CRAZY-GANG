@@ -99,8 +99,8 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
           WHERE id=$1 AND status='pending' RETURNING nickname,id`, [requestId, me.id])).rows[0];
       if (!request) fail(404, 'Demande introuvable ou déjà traitée.');
       await c.query(
-        `INSERT INTO invitations(token_hash,label,created_by,target_nickname_key,expires_at)
-         VALUES($1,$2,$3,$4,now()+interval '72 hours')`, [sha(invitation), `Admission · ${request.nickname}`, me.id, request.nickname.normalize('NFKC').toLocaleLowerCase('fr')]);
+        `INSERT INTO invitations(token_hash,label,created_by,target_nickname,target_nickname_key,expires_at)
+         VALUES($1,$2,$3,$4,$5,now()+interval '72 hours')`, [sha(invitation), `Admission · ${request.nickname}`, me.id, request.nickname.normalize('NFC').trim(), request.nickname.normalize('NFKC').toLocaleLowerCase('fr')]);
       return request as { id: string; nickname: string };
     });
     await audit(me.id, 'access_request.approve', requestId, { nickname: created.nickname });
