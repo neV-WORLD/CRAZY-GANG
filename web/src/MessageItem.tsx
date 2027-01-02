@@ -3,14 +3,35 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { api } from './api';
 import { Avatar, size } from './ui';
 import { REACTIONS } from '../../server/shared';
-import type { Attachment, Boot, Me, Message } from './types';
+import type { Attachment, Boot, Me, Message, Member } from './types';
 
 const EmojiPicker = lazy(() => import('./EmojiPicker'));
 
-function rich(text: string, nick: string): ReactNode[] {
-  return text.split(/(https?:\/\/[^\s<]+|@[\p{L}\p{N}_.\-]+)/u).map((p, i) =>
-    /^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p}</a>
-      : p.startsWith('@') ? <mark key={i} className={p.slice(1).toLowerCase() === nick.toLowerCase() ? 'me' : ''}>{p}</mark> : p);
+function escapeMention(value: string) {
+  const special = new Set(['\\', '.', '^', '$', '*', '+', '?', '(', ')', '[', ']', '{', '}', '|']);
+  return Array.from(value).map((character) => special.has(character) ? String.fromCharCode(92) + character : character).join('');
+}
+function rich(text: string, nick: string, members: Member[]): ReactNode[] {
+  const names = [...new Set(members.map((m) => m.nickname))].sort((a, b) => b.length - a.length);
+  const source = names.map(escapeMention).join('|');
+  const mention = source ? new RegExp('(^|[\\s([{])@(' + source + ')(?=$|[^\\p{L}\\p{N}_])', 'giu') : null;
+  const parts = text.split(/(https?:\/\/[^\s<]+)/giu);
+  return parts.flatMap<ReactNode>((part, partIndex): ReactNode[] => {
+    if (/^https?:\/\//i.test(part)) return [<a key={'url-' + partIndex} href={part} target="_blank" rel="noopener noreferrer">{part}</a>];
+    if (!mention) return [part];
+    const nodes: ReactNode[] = [];
+    mention.lastIndex = 0;
+    let cursor = 0, match: RegExpExecArray | null;
+    while ((match = mention.exec(part))) {
+      nodes.push(part.slice(cursor, match.index), match[1]);
+      const name = match[2];
+      const self = name.normalize('NFKC').toLocaleLowerCase('fr') === nick.normalize('NFKC').toLocaleLowerCase('fr');
+      nodes.push(<mark key={'mention-' + partIndex + '-' + match.index} className={self ? 'me' : 'member-mention'}>@{name}</mark>);
+      cursor = match.index + match[0].length;
+    }
+    nodes.push(part.slice(cursor));
+    return nodes;
+  });
 }
 function File({ a, saver }: { a: Attachment; saver: boolean }) {
   const [show, setShow] = useState(!saver);
@@ -119,6 +140,7 @@ export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, 
     if (apply) onChange(x as Message);
     setMenu(false);
     setQuickReactions(false);
+    setAll(false);
   }).catch(onError);
   const react = (emoji: string) => act(api(`/messages/${m.id}/reactions`, 'POST', { emoji }));
 
@@ -139,10 +161,13 @@ export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, 
         {swipeX > 28 && <span className="reply-swipe-hint" aria-hidden="true">↩ Répondre</span>}
         {quickReactions && can.react && !m.deleted_at && (
           <div className="quick-reactions" role="group" aria-label="Réactions rapides">
+            <span className="quick-reactions-label">RÉAGIR</span>
             {REACTIONS.map((e) => (
-              <button key={e} type="button" onClick={() => react(e)} aria-label={`Réagir ${e}`}>{e}</button>
+              <button key={e} type="button" title={e} onClick={() => react(e)} aria-label={`Réagir ${e}`}>{e}</button>
             ))}
-            <button className="quick-reaction-close" type="button" onClick={() => setQuickReactions(false)} aria-label="Fermer les réactions">×</button>
+            <button className="quick-reaction-more" type="button" onClick={() => setAll((v) => !v)} aria-label="Plus de réactions" aria-expanded={all}>＋</button>
+            <button className="quick-reaction-close" type="button" onClick={() => { setQuickReactions(false); setAll(false); }} aria-label="Fermer les réactions">×</button>
+            {all && <div className="quick-reaction-picker"><Suspense fallback={<p className="muted">Chargement…</p>}><EmojiPicker onPick={(e) => { setAll(false); react(e); }} /></Suspense></div>}
           </div>
         )}
         <header><b style={{ color: who?.color }}>{who?.nickname || 'Ancien membre'}</b>
@@ -156,13 +181,14 @@ export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, 
             <textarea value={edit} onChange={(e) => setEdit(e.target.value)} aria-label="Modifier le message" />
             <button className="primary">Enregistrer</button> <button type="button" onClick={() => setEdit(null)}>Annuler</button>
           </form>
-        ) : m.body && <p>{rich(m.body, me.nickname)}</p>}
+        ) : m.body && <p>{rich(m.body, me.nickname, boot.members)}</p>}
         {m.sticker && <img className="sticker" alt="Sticker" src={boot.stickers.some((s) => s.id === m.sticker) ? `/api/files/${m.sticker}` : `/stickers/${m.sticker}.svg`} />}
         {m.attachments.map((a) => <File key={a.id} a={a} saver={!!me.prefs.dataSaver} />)}
         {m.reactions.length > 0 && <div className="reactions">
           {m.reactions.map((r) => (
-            <span key={r.emoji} className={'chip' + (r.users.includes(me.id) ? ' on' : '')}>
-              <button onClick={() => react(r.emoji)} disabled={!can.react} aria-label={`Ajouter ${r.emoji}`}>{r.emoji} {r.count}</button>
+            <span key={r.emoji} className={'chip' + (r.users.includes(me.id) ? ' on' : '')}
+              title={r.users.includes(me.id) ? 'Tu as réagi' : r.users.map((id) => boot.members.find((member) => member.id === id)?.nickname || 'Membre').join(', ')}>
+              <button onClick={() => react(r.emoji)} disabled={!can.react} aria-label={`Ajouter ${r.emoji}`} aria-pressed={r.users.includes(me.id)}>{r.emoji} {r.count}</button>
               {r.users.includes(me.id) && <button onClick={() => act(api(`/messages/${m.id}/reactions?emoji=${encodeURIComponent(r.emoji)}`, 'DELETE'))} aria-label={`Retirer ${r.emoji}`}>−</button>}
             </span>
           ))}

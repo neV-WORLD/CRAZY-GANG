@@ -111,6 +111,16 @@ describe('centre d’activités', () => {
     expect(f.items[0].kind).toBe('reply');
     a.ws.close();
   });
+  it('reconnaît les mentions de surnoms avec symboles Unicode', async () => {
+    await alice.req('/api/notifications/read', 'POST', {});
+    const nickname = '꧁Kiraメ♡꧂';
+    expect((await alice.req('/api/me', 'PATCH', { nickname })).status).toBe(200);
+    const message = await say(bob, general, '@꧁Kiraメ♡꧂, tu es là ?');
+    expect(message.status).toBe(200);
+    const feedItems = (await feed(alice, '')).items;
+    expect(feedItems[0]).toMatchObject({ kind: 'mention', actorId: bob.id, messageId: message.body.id });
+    await alice.req('/api/me', 'PATCH', { nickname: 'Alice' });
+  });
   it('dédoublonne les réactions et se marque lue avec la conversation', async () => {
     const m = await say(bob, general, 'Réagissez');
     await alice.req(`/api/messages/${m.body.id}/reactions`, 'POST', { emoji: '🔥' });
