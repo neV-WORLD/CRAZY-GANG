@@ -264,6 +264,10 @@ describe('révocation', () => {
     const r = await fetch(s.url + '/healthz');
     expect(r.status).toBe(200);
     expect(r.headers.get('content-security-policy')).toContain("default-src 'self'");
+    const csp = r.headers.get('content-security-policy') || '';
+    expect(csp).toContain("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com");
+    expect(csp).toContain("font-src 'self' https://fonts.gstatic.com data:");
+    expect(csp).not.toContain("unsafe-eval");
   });
 });
 
