@@ -1029,3 +1029,51 @@ mark.member-mention{background:rgba(53,224,255,.12);color:var(--accent);border:1
   .member-profile-modal{width:100%;max-height:calc(100dvh - 10px);border-radius:15px}
   .member-profile-modal>.member-profile-scroll{padding:10px 10px 82px}
 }
+
+/* Expressions manga : une seule planche cohérente, découpée à l’affichage. */
+.face-art{
+  display:block;flex:none;border:1px solid rgba(96,216,240,.72);border-radius:50%;
+  background-image:url('/expressions-atlas.svg');background-repeat:no-repeat;background-size:500% 300%;
+  background-color:#172130;box-shadow:0 2px 9px rgba(0,0,0,.48),0 0 10px rgba(53,224,255,.18);
+}
+.face-emoji{display:grid;place-items:center;border-radius:50%;background:rgba(12,18,28,.92);border:1px solid var(--line)}
+.chat-atmosphere{display:flex;align-items:center;gap:9px;padding:7px 13px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(53,224,255,.075),rgba(225,29,46,.035));color:var(--silver)}
+.chat-atmosphere>span:last-child{display:grid;gap:1px}
+.chat-atmosphere b{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.chat-atmosphere small{font-size:11px;color:var(--silver)}
+/* Appel réduit : la salle LiveKit reste montée et connectée pendant la navigation. */
+.cg-call-window-actions{display:flex;align-items:center;gap:7px}
+.cg-call-window-actions button{display:grid;place-items:center;min-width:36px;min-height:36px;padding:6px}
+.cg-call-backdrop.is-minimized{
+  inset:auto 12px calc(14px + env(safe-area-inset-bottom)) auto;z-index:82;display:block;padding:0;
+  background:transparent;backdrop-filter:none;pointer-events:none;
+}
+.cg-call.is-minimized{
+  width:min(390px,calc(100vw - 24px));height:auto;max-height:230px;overflow:hidden;
+  border:1px solid rgba(53,224,255,.42);border-radius:16px;background:rgba(12,17,27,.97);
+  box-shadow:0 15px 50px rgba(0,0,0,.48),0 0 24px rgba(53,224,255,.14);pointer-events:auto;
+}
+.cg-call.is-minimized>header{padding:8px 10px;border-bottom:1px solid var(--line)}
+.cg-call.is-minimized>header h2{margin:0;font-size:13px}
+.cg-call.is-minimized>header small{font-size:10px}
+.cg-call.is-minimized .cg-call-close{display:none}
+.cg-call-media.is-minimized{
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;
+  height:76px;min-height:76px;max-height:76px;padding:5px 9px;overflow:hidden;
+}
+.cg-call-media.is-minimized .cg-call-video{
+  flex:0 0 112px;width:112px;height:66px;min-height:0;max-height:66px;object-fit:cover;border-radius:9px;
+}
+.cg-call-media.is-minimized .cg-call-audio{width:1px;height:1px}
+.cg-call-audio-mini{margin:0 auto 0 4px;font-size:11px;color:var(--muted)}
+.cg-call>footer.is-minimized{justify-content:stretch;gap:5px;padding:6px 8px;border-top:1px solid var(--line)}
+.cg-call>footer.is-minimized button{flex:1;min-width:0;min-height:34px;padding:5px 7px;font-size:10px;white-space:nowrap}
+.cg-call>footer.is-minimized button svg{width:14px;height:14px}
+@media(max-width:600px){
+  .face-art{border-width:1px}
+  .chat-atmosphere{padding:6px 10px}
+  .cg-call-backdrop.is-minimized{inset:auto 8px calc(76px + env(safe-area-inset-bottom)) 8px;display:flex;justify-content:center}
+  .cg-call.is-minimized{width:100%;max-height:230px;border-radius:15px}
+  .cg-call-media.is-minimized{height:66px;min-height:66px;max-height:66px}
+  .cg-call-media.is-minimized .cg-call-video{flex-basis:98px;width:98px;height:56px;max-height:56px}
+}
