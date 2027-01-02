@@ -40,6 +40,8 @@ async function getOfflineKey(): Promise<CryptoKey> {
 }
 const cacheable = (path: string) => path === '/me' || path === '/bootstrap' || path === '/community' ||
   path === '/notifications' || path === '/me/sessions' || path === '/status' || path.startsWith('/search?') ||
+  ['/admin/overview', '/admin/access-requests', '/admin/news-sources',
+    '/admin/community/proposals', '/admin/community/scheduled'].includes(path) ||
   /^\/rooms\/[0-9a-f-]+\/(?:messages|media)(?:\?.*)?$/i.test(path) ||
   /^\/members\/[0-9a-f-]+\/profile$/i.test(path);
 async function cacheOffline(path: string, value: unknown, userId: string) {
