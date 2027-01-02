@@ -1,7 +1,7 @@
 import { Bell, ChevronLeft, Clock3, Compass, Download, House, Info, MessageCircle, Newspaper, Phone, Search, Shield, UserRound, Video } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api, ApiError, readOfflineQueue, writeOfflineQueue } from './api';
-import { Avatar, InstallGuide, Modal } from './ui';
+import { Avatar, ExpressionFace, InstallGuide, Modal } from './ui';
 import MessageItem from './MessageItem';
 import Composer, { type Outgoing } from './Composer';
 import Settings from './Settings';
@@ -11,7 +11,6 @@ import MemberProfile from './MemberProfile';
 import type { Activity, Boot, Me, Message, Room } from './types';
 import { play, unlockSound } from './sound';
 import { ATMOSPHERE_LABELS, detectAtmosphere } from './atmosphere';
-import { ExpressionFace } from './ui';
 import { ActivityPage, Details, Explore, Home, MessageInfo } from './pages';
 import CallOverlay from './CallOverlay';
 import type { CallInvite, LiveCall } from './calls';
