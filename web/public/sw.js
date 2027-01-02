@@ -1,12 +1,43 @@
 // Seul le squelette statique est mis en cache. Jamais /api, /ws, messages ni médias.
 const CACHE = 'cg-shell-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/logo.svg', '/icons/icon-192.png'];
+let offlineUser = '';
+self.addEventListener('message', (e) => {
+  const d = e.data || {};
+  if (d.type === 'offline-user' && typeof d.userId === 'string' && /^[0-9a-f-]{36}$/i.test(d.userId)) offlineUser = d.userId;
+  if (d.type === 'clear-private-media' && typeof d.userId === 'string') {
+    if (offlineUser === d.userId) offlineUser = '';
+    e.waitUntil(caches.delete('cg-private-media-' + d.userId));
+  }
+});
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api') || u.pathname === '/ws' || u.pathname === '/healthz') return;
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname === '/ws' || u.pathname === '/healthz') return;
+  if (u.pathname.startsWith('/api/files/')) {
+    if (!offlineUser) return;
+    const cacheName = 'cg-private-media-' + offlineUser;
+    e.respondWith((async () => {
+      const cache = await caches.open(cacheName);
+      try {
+        const response = await fetch(e.request);
+        const type = response.headers.get('content-type') || '';
+        const size = Number(response.headers.get('content-length') || 0);
+        if (response.ok && type.startsWith('image/') && (!size || size <= 8 * 1024 * 1024)) {
+          await cache.put(e.request, response.clone());
+          const keys = await cache.keys();
+          if (keys.length > 100) await cache.delete(keys[0]);
+        }
+        return response;
+      } catch {
+        return (await cache.match(e.request)) || Response.error();
+      }
+    })());
+    return;
+  }
+  if (u.pathname.startsWith('/api/')) return;
   const isStatic = /^\/(assets|icons|stickers)\//.test(u.pathname) || SHELL.includes(u.pathname);
   if (e.request.mode !== 'navigate' && !isStatic) return;
   e.respondWith(fetch(e.request).then((r) => {
