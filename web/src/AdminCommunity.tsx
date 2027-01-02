@@ -144,6 +144,8 @@ export default function AdminCommunity({ me }: { me: Me }) {
   const wallpaper = (room: Room | null, attachmentId: string | null) => {
     const key = keyOf(room);
     const draft = drafts[key];
+    const inheritedBackgroundId = room && !attachmentId ? boot?.appearance?.globalBackgroundId || null : null;
+    const previewId = attachmentId || inheritedBackgroundId;
     const option = options[key] || {
       position: (room?.backgroundPosition || boot?.appearance?.globalBackgroundPosition || 'center') as BackgroundPosition,
       size: room?.backgroundSize || boot?.appearance?.globalBackgroundSize || 'cover',
@@ -157,9 +159,9 @@ export default function AdminCommunity({ me }: { me: Me }) {
           <h3>{room ? room.name : 'Fond général'}</h3>
           <p>{room ? 'Fond propre à cette discussion. Sans image, le fond général est utilisé.' : 'Fond par défaut dans toute l’application.'}</p>
         </div></div>
-        {(draft || attachmentId) && <div className="admin-wallpaper-preview-frame">
-          <img className="admin-wallpaper-preview" src={draft?.url || `/api/files/${attachmentId}`} alt="Aperçu du fond" style={{ objectFit: option.size, objectPosition: option.position }} />
-          <span>{draft ? 'APERÇU NON PUBLIÉ' : 'FOND ACTUEL'}</span>
+        {(draft || previewId) && <div className="admin-wallpaper-preview-frame">
+          <img className="admin-wallpaper-preview" src={draft?.url || `/api/files/${previewId}`} alt="Aperçu du fond" style={{ objectFit: option.size, objectPosition: option.position }} />
+          <span>{draft ? 'APERÇU NON PUBLIÉ' : attachmentId ? 'FOND ACTUEL' : 'FOND GÉNÉRAL HÉRITÉ'}</span>
         </div>}
         <div className="admin-wallpaper-options">
           <label>CADRAGE
