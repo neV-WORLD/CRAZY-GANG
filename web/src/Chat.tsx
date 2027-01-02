@@ -296,7 +296,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const go = (s: Section) => { setSection(s); setView(''); if (s === 'messages') setConversation(false); if (s === 'activity' || s === 'home') loadActivity(); };
   const badge = (s: Section) => { const n = s === 'messages' ? unreadTotal : s === 'activity' ? unreadActivity : 0; return n > 0 && <span key={n} className="badge">{n > 99 ? '99+' : n}</span>; };
   return (
-    <div className={'app' + (section === 'messages' && conversation ? ' talking' : '')} style={boot.appearance?.globalBackgroundId ? { backgroundImage: `linear-gradient(145deg,rgba(7,11,18,.78),rgba(7,11,18,.84)),url('/api/files/${boot.appearance.globalBackgroundId}')`, backgroundPosition: 'center', backgroundSize: 'cover', backgroundAttachment: 'fixed' } : undefined}>
+    <div className={'app' + (section === 'messages' && conversation ? ' talking' : '')} style={boot.appearance?.globalBackgroundId ? { backgroundImage: `linear-gradient(145deg,rgba(7,11,18,.78),rgba(7,11,18,.84)),url('/api/files/${boot.appearance.globalBackgroundId}')`, backgroundPosition: boot.appearance?.globalBackgroundPosition || 'center', backgroundSize: boot.appearance?.globalBackgroundSize || 'cover', backgroundAttachment: 'fixed' } : undefined}>
       <nav className="rail" aria-label="Navigation principale">
         <img className="logo" src="/logo.svg" alt={boot.groupName} width="42" height="42" />
         {NAV.map(([k, Icon, label]) => <button key={k} className={section === k ? 'on' : ''} aria-current={section === k ? 'page' : undefined} onClick={() => go(k)}><span className="ico" aria-hidden="true"><Icon /></span><small>{label}</small>{badge(k)}</button>)}
