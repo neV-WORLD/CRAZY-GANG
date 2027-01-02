@@ -157,9 +157,11 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
           const p = meRef.current.prefs;
           const forMe = data.quote?.userId === me.id || data.body.toLowerCase().includes('@' + meRef.current.nickname.toLowerCase());
           const level = room?.level || 'all';
-          if (bootRef.current?.blocks.some((b) => b.id === data.user_id) || level === 'none' || (level === 'mentions' && !forMe)) return;
-          if (!visible || p.soundOpenRoom) play(forMe ? 'mention' : room?.kind === 'dm' ? 'dm' : 'room', p);
-          if (!visible && p.notify !== false && !p.dnd) notice(`Nouveau message de ${bootRef.current?.members.find((m) => m.id === data.user_id)?.nickname || 'un membre'}`);
+          const priority = !!room && room.kind !== 'dm' && p.priorityGroupNotifications === true;
+          if (bootRef.current?.blocks.some((b) => b.id === data.user_id)) return;
+          if (!priority && (level === 'none' || (level === 'mentions' && !forMe))) return;
+          if (!visible || p.soundOpenRoom) play(forMe ? 'mention' : room?.kind === 'dm' ? 'dm' : 'room', p, priority);
+          if (!visible && p.notify !== false && (!p.dnd || priority)) notice(`Nouveau message de ${bootRef.current?.members.find((m) => m.id === data.user_id)?.nickname || 'un membre'}`);
         } else if (here && (type === 'message.updated' || type === 'message.deleted' || type.startsWith('reaction.'))) setMessages((l) => (l.some((x) => x.id === data.id) ? merge(l, data) : l));
       };
       ws.onclose = (e) => {

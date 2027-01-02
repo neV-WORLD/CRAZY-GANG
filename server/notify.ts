@@ -25,7 +25,10 @@ export async function recordMessage(c: Q, o: { messageId: string; roomId: string
            FROM message_receipts r JOIN users u ON u.id=r.user_id
           WHERE r.message_id=$1
             AND NOT EXISTS(SELECT 1 FROM blocked_users b WHERE b.user_id=r.user_id AND b.blocked_id=$3)
-            AND coalesce((SELECT level FROM room_prefs p WHERE p.room_id=$2 AND p.user_id=r.user_id),'all') <> 'none'
+            AND (
+              coalesce((SELECT level FROM room_prefs p WHERE p.room_id=$2 AND p.user_id=r.user_id),'all') <> 'none'
+              OR ($6 <> 'dm' AND coalesce((u.prefs->>'priorityGroupNotifications')::boolean,false))
+            )
        ) x WHERE x.kind IS NOT NULL
      ON CONFLICT DO NOTHING RETURNING user_id, kind`,
     [o.messageId, o.roomId, o.senderId, names, o.replyTo ?? null, o.kind]);

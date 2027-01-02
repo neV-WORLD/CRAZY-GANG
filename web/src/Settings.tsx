@@ -231,6 +231,7 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
             <div className="profile-panel-heading"><span className="profile-panel-icon">⚙</span><div><h3>Comportement et confidentialité</h3><p>Définis ce que l’application partage et affiche.</p></div></div>
             <div className="profile-toggle-list">{TOGGLES.map(([k, label, def, description]) => <label key={k} className="profile-toggle"><span><b>{label}</b><small>{description}</small></span><input type="checkbox" checked={(me.prefs[k] as boolean) ?? def} onChange={(e) => void pref({ [k]: e.target.checked })} /></label>)}</div>
             {me.vapidPublicKey ? <label className="profile-toggle profile-push-toggle"><span><b>Notifications push sur cet appareil</b><small>Recevoir une alerte même lorsque l’application est fermée.</small></span><input type="checkbox" checked={!!me.prefs.push} onChange={(e) => void push(e.target.checked)} /></label> : <p className="profile-field-hint">Les notifications push ne sont pas configurées sur le serveur.</p>}
+          <label className="profile-toggle profile-push-toggle"><span><b>Alertes prioritaires du groupe</b><small>Pour les salons de groupe, passer outre la sourdine du salon, « Ne pas déranger » et les heures calmes. Les blocages individuels et les autorisations du téléphone ou du navigateur restent respectés.</small></span><input type="checkbox" checked={!!me.prefs.priorityGroupNotifications} onChange={(e) => void pref({ priorityGroupNotifications: e.target.checked })} /></label>
           </section>
         </>}
 
