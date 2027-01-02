@@ -61,6 +61,18 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
 
   await nav(a, 'Messages').catch(() => {});
   await a.getByRole('button', { name: /Salon général/ }).click();
+
+  // Saisie en direct : texte d’état et trois points animés visibles chez l’autre membre.
+  await general(b);
+  await b.getByRole('textbox', { name: 'Message' }).fill('Je prépare un message');
+  await expect(a.locator('.typing')).toContainText('Kira est en train d’écrire');
+  await expect(a.locator('.typing .dots i')).toHaveCount(3);
+  await send(b, 'Je suis là');
+  await expect(a.locator('article', { hasText: 'Je suis là' })).toBeVisible();
+  await expect(a.locator('.typing')).toBeEmpty();
+  await back(b);
+  await nav(b, 'Accueil');
+
   await send(a, 'Bienvenue dans le gang @Kira');
   // Reçu (connectée mais sur l'accueil), puis lu seulement une fois la conversation affichée.
   await expect(a.getByRole('button', { name: /✓✓ reçu/ })).toBeVisible();
@@ -74,6 +86,7 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await general(b);
   await expect(b.locator('article', { hasText: 'Bienvenue dans le gang' })).toBeVisible();
   await expect(a.getByRole('button', { name: /✓✓ lu/ })).toBeVisible();
+  await expect(a.locator('article', { hasText: 'Bienvenue dans le gang' }).locator('.status-checks i')).toHaveCount(2);
   await a.getByRole('button', { name: /✓✓ lu/ }).click();
   await expect(a.getByRole('dialog', { name: 'Infos du message' })).toContainText('Kira');
   await a.screenshot({ path: `${SHOTS}/9-infos.png` });
