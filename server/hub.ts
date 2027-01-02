@@ -100,8 +100,11 @@ export function createHub(db: pg.Pool, config: Config) {
           WHERE p.user_id<>$1 AND NOT EXISTS(SELECT 1 FROM blocked_users b WHERE b.user_id=p.user_id AND b.blocked_id=$1)`, [senderId]);
       const connected = new Set([...clients].map((c) => c.userId));
       const levels = new Map((await db.query('SELECT user_id, level FROM room_prefs WHERE room_id=$1', [roomId])).rows.map((r) => [r.user_id, r.level]));
-      const wants = (u: string) => levels.get(u) !== 'none' && (levels.get(u) !== 'mentions' || mentioned.includes(u));
-      await Promise.allSettled(rows.filter((r) => (!who || who.has(r.user_id)) && !connected.has(r.user_id) && r.prefs.push !== false && r.prefs.dnd !== true && wants(r.user_id))
+      const priority = (r: { user_id: string; prefs: Record<string, unknown> }) => who === null && r.prefs.priorityGroupNotifications === true;
+      const wants = (r: { user_id: string; prefs: Record<string, unknown> }) => priority(r)
+        || (levels.get(r.user_id) !== 'none' && (levels.get(r.user_id) !== 'mentions' || mentioned.includes(r.user_id)));
+      await Promise.allSettled(rows.filter((r) => (!who || who.has(r.user_id)) && !connected.has(r.user_id) && r.prefs.push !== false
+        && (r.prefs.dnd !== true || priority(r)) && wants(r))
         .map((r) => webpush.sendNotification(r.data, JSON.stringify({ title: 'CRAZY GANG', body: r.prefs.hidePreview ? 'Nouveau message' : title, roomId }), { TTL: 3600 })
           .catch(async (e) => { if (e.statusCode === 404 || e.statusCode === 410) await db.query('DELETE FROM push_subscriptions WHERE endpoint=$1', [r.endpoint]); })));
     },
