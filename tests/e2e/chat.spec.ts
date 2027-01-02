@@ -87,7 +87,12 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await back(b);
   await nav(b, 'Accueil');
 
-  await send(a, 'Bienvenue dans le gang @Kira');
+  const mentionBox = a.getByRole('textbox', { name: 'Message' });
+  await mentionBox.fill('Bienvenue dans le gang @Ki');
+  await expect(a.getByRole('listbox', { name: 'Suggestions de membres' })).toBeVisible();
+  await a.getByRole('option', { name: /@Kira/ }).click();
+  await expect(mentionBox).toHaveValue('Bienvenue dans le gang @Kira ');
+  await a.getByRole('button', { name: 'Envoyer' }).click();
   // Reçu (connectée mais sur l'accueil), puis lu seulement une fois la conversation affichée.
   await expect(a.getByRole('button', { name: /✓✓ reçu/ })).toBeVisible();
   await nav(b, 'Activités');
