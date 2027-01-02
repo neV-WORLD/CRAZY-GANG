@@ -121,3 +121,13 @@ UPDATE users
            || CASE WHEN prefs ? 'presence' THEN '{}'::jsonb ELSE '{"presence":true}'::jsonb END
            || CASE WHEN prefs ? 'readReceipts' THEN '{}'::jsonb ELSE '{"readReceipts":true}'::jsonb END
  WHERE true;
+
+-- These new tables are not part of the original migration's RLS sweep.
+-- Keep direct database API access closed; the application server uses the table owner role.
+ALTER TABLE app_appearance ENABLE ROW LEVEL SECURITY;
+ALTER TABLE room_appearance ENABLE ROW LEVEL SECURITY;
+ALTER TABLE access_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE community_posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE event_rsvps ENABLE ROW LEVEL SECURITY;
+ALTER TABLE news_sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE news_items ENABLE ROW LEVEL SECURITY;
