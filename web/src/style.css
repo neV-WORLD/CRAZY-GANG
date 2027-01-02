@@ -947,8 +947,9 @@ mark.member-mention{background:rgba(53,224,255,.12);color:var(--accent);border:1
 .member-profile-about{padding:15px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.025)}
 .member-profile-about>span{color:var(--accent);font:700 9px var(--font-mono);letter-spacing:.12em}
 .member-profile-about p{margin:8px 0 0;color:var(--text);font-size:13px;line-height:1.6;white-space:pre-wrap}
-.member-profile-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.member-profile-footer small{color:var(--muted);font-size:10px}
+.member-profile-footer{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:10px;width:100%;min-width:0}
+.member-profile-footer small{display:block;width:100%;color:var(--muted);font-size:10px;line-height:1.5}
+.member-profile-footer .primary{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;pointer-events:auto}
 .member-profile-loading{display:grid;gap:12px;padding:24px;text-align:center;color:var(--muted)}
 
 /* Administration: admission review and background library. */
