@@ -137,6 +137,8 @@ describe('messagerie', () => {
     const two = await bob.req(`/api/messages/${m.id}/reactions`, 'POST', { emoji: '🔥' });
     expect(two.body.reactions[0].count).toBe(2);
     expect((await bob.req(`/api/messages/${m.id}/reactions?emoji=${encodeURIComponent('🔥')}`, 'DELETE')).body.reactions[0].count).toBe(1);
+    for (const emoji of ['🇧🇯', '👨‍👩‍👧‍👦', '1️⃣', '👍🏿', '🫯']) expect((await alice.req(`/api/messages/${m.id}/reactions`, 'POST', { emoji })).status).toBe(200);
+    for (const emoji of ['a', '🔥🔥', '<b>']) expect((await alice.req(`/api/messages/${m.id}/reactions`, 'POST', { emoji })).status).toBe(400);
     expect((await bob.req(`/api/messages/${m.id}`, 'PATCH', { body: 'piraté' })).status).toBe(403);
     expect((await bob.req(`/api/messages/${m.id}`, 'DELETE')).status).toBe(403);
     expect((await alice.req(`/api/messages/${m.id}`, 'PATCH', { body: 'modifié' })).body.body).toBe('modifié');
