@@ -22,7 +22,7 @@ Aucun commit perdu ; la PR #1 n'est ni modifiée, ni fermée, ni fusionnée. La 
 | Correctif du rôle limité (RLS, migrations) | Opérationnel | PostgreSQL local | — | non publié | — | publier avec le rôle propriétaire |
 | Photos, vidéos, vocaux, documents | Développé, non vérifié | stockage simulé | captures | non vérifié | clés S3 Neon dans Render | ajouter les clés puis tester |
 | Notifications push | Développé, non vérifié | — | — | non vérifié | vrai appareil | tester |
-| Appels audio et vidéo | À développer | — | — | — | serveur TURN, SFU pour les groupes | choisir un fournisseur |
+| Appels audio et vidéo | Première intégration LiveKit sur `feature/livekit-calls` | CI à vérifier ; aucun test réel | code uniquement | non publié | clé de service LiveKit dans Render, tests multi-appareils | configurer la clé et valider audio/vidéo |
 | Fil, publications, stories, vidéos courtes | À développer | — | — | — | stockage | lot 4 |
 | Communautés, forums, événements | À développer | — | — | — | — | lot 6 |
 | Messages temporaires, profils étendus, activités, IA | À développer | — | — | — | consentement pour l'IA | lots suivants |

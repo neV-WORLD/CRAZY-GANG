@@ -42,3 +42,9 @@ services:
         sync: false
       - key: VAPID_SUBJECT
         sync: false
+      - key: LIVEKIT_URL
+        value: wss://crazy-gang-ee2oh3ho.livekit.cloud
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false

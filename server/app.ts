@@ -15,6 +15,7 @@ import { createHub } from './hub.js';
 import { authRoutes } from './routes/auth.js';
 import { chatRoutes } from './routes/chat.js';
 import { socialRoutes } from './routes/social.js';
+import { callRoutes } from './routes/calls.js';
 import { markDelivered } from './notify.js';
 import { mediaRoutes } from './routes/media.js';
 import { adminRoutes } from './routes/admin.js';
@@ -69,9 +70,9 @@ export async function buildApp(db: pg.Pool, config: Config) {
   const r2 = ctx.storage?.origin || '';
   app.addHook('onRequest', async (req, reply) => {
     reply.headers({
-      'content-security-policy': `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${r2}; media-src 'self' blob: ${r2}; connect-src 'self' ${r2} https://crazy-gang-ee2oh3ho.livekit.cloud wss://crazy-gang-ee2oh3ho.livekit.cloud; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+      'content-security-policy': `default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${r2}; media-src 'self' blob: ${r2}; connect-src 'self' ${r2} https://cdn.jsdelivr.net https://*.livekit.cloud wss://*.livekit.cloud; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
       'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer',
-      'permissions-policy': 'camera=(self), microphone=(self), geolocation=()',
+      'permissions-policy': 'camera=(self), geolocation=(), microphone=(self)',
       'cross-origin-opener-policy': 'same-origin',
       ...(config.prod ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' } : {}),
     });
@@ -100,6 +101,7 @@ export async function buildApp(db: pg.Pool, config: Config) {
   });
   authRoutes(app, ctx);
   chatRoutes(app, ctx);
+  callRoutes(app, ctx);
   socialRoutes(app, ctx);
   ctx.hub.hooks.delivered = (userId, roomId) => markDelivered(db, ctx.hub, userId, roomId);
   mediaRoutes(app, ctx);

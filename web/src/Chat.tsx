@@ -8,6 +8,8 @@ import Admin from './Admin';
 import type { Activity, Boot, Me, Message, Room } from './types';
 import { play, unlockSound } from './sound';
 import { ActivityPage, Details, Explore, Home, MessageInfo } from './pages';
+import CallOverlay from './CallOverlay';
+import type { CallInvite, LiveCall } from './calls';
 
 const merge = (list: Message[], m: Message) => {
   const i = list.findIndex((x) => x.id === m.id);
@@ -43,6 +45,10 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const [view, setView] = useState<'' | 'settings' | 'admin' | 'search' | 'pinned' | 'install' | 'details'>('');
   const [reply, setReply] = useState<Message | null>(null);
   const [toast, setToast] = useState('');
+  const [incomingCall, setIncomingCall] = useState<CallInvite | null>(null);
+  const [activeCall, setActiveCall] = useState<LiveCall | null>(null);
+  const activeCallRef = useRef<LiveCall | null>(null);
+  activeCallRef.current = activeCall;
   const current = useRef('');
   const socket = useRef<WebSocket | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -124,6 +130,14 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         const here = data?.room_id === current.current;
         if (type === 'member.presence' || type === 'hello') setOnline(data.online);
         else if (type === 'member.session_revoked') onLogout();
+        else if (type === 'call.incoming') {
+          if (data.callerId !== meRef.current.id && !activeCallRef.current) setIncomingCall(data);
+        } else if (type === 'call.declined') {
+          notice(`${data.nickname || 'Un membre'} a refusé l’appel.`);
+        } else if (type === 'call.ended') {
+          setIncomingCall((c) => c?.callId === data.callId ? null : c);
+          setActiveCall((c) => c?.callId === data.callId ? null : c);
+        }
         else if (type === 'room.updated') refresh().catch(fail);
         else if (type === 'permission.updated') { reload(); refresh().catch(fail); }
         else if (type === 'member.typing') { if (data.roomId === current.current) setTyping((t) => ({ ...t, [data.userId]: Date.now() })); }
@@ -202,6 +216,31 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const unreadTotal = boot.rooms.reduce((n, r) => n + r.unread, 0);
   const peers = room?.kind === 'dm' ? boot.members.filter((m) => m.id === me.id || m.id === room.peer) : boot.members;
   const infoMessage = messages.find((m) => m.id === info);
+  const startCall = async (kind: 'audio' | 'video') => {
+    if (!roomId || activeCallRef.current) return;
+    try { const call = await api<LiveCall>(`/rooms/${roomId}/calls`, 'POST', { kind }); setIncomingCall(null); setActiveCall(call); }
+    catch (e) { fail(e); }
+  };
+  const declineCall = async () => {
+    if (!incomingCall) return;
+    const callId = incomingCall.callId;
+    setIncomingCall(null);
+    try { await api(`/calls/${callId}/decline`, 'POST', {}); } catch (e) { fail(e); }
+  };
+  const acceptCall = async () => {
+    if (!incomingCall || activeCallRef.current) return;
+    try {
+      const live = await api<LiveCall>(`/calls/${incomingCall.callId}/token`, 'POST', {});
+      setActiveCall({ ...incomingCall, ...live }); setIncomingCall(null);
+    } catch (e) { setIncomingCall(null); fail(e); }
+  };
+  const finishCall = async (call: LiveCall) => {
+    setActiveCall(null);
+    const isDm = bootRef.current?.rooms.find((r) => r.id === call.roomId)?.kind === 'dm';
+    if (call.initiator || isDm) {
+      try { await api(`/calls/${call.callId}/end`, 'POST', {}); } catch (e) { fail(e); }
+    }
+  };
   const go = (s: Section) => { setSection(s); setView(''); if (s === 'messages') setConversation(false); if (s === 'activity' || s === 'home') loadActivity(); };
   const badge = (s: Section) => { const n = s === 'messages' ? unreadTotal : s === 'activity' ? unreadActivity : 0; return n > 0 && <span key={n} className="badge">{n > 99 ? '99+' : n}</span>; };
   return (
@@ -230,6 +269,8 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
           <header>
             <button className="back" onClick={() => setConversation(false)} aria-label="Retour aux conversations">←{unreadTotal > 0 && <i />}</button>
             <div className="grow"><h1>{room?.kind !== 'dm' && room?.emoji} {title(room)}</h1><small>{room?.kind === 'dm' ? (online.includes(room.peer || '') ? 'en ligne' : 'hors ligne') : `${boot.members.length} membres · ${online.length} en ligne`}</small></div>
+            <button onClick={() => void startCall('audio')} aria-label="Appel audio" disabled={!connected}>📞</button>
+            <button onClick={() => void startCall('video')} aria-label="Appel vidéo" disabled={!connected}>📹</button>
             <button onClick={() => setView('search')} aria-label="Rechercher">🔍</button>
             <button onClick={() => setView('details')} aria-label="Détails de la conversation">ℹ️</button>
             {room?.kind === 'dm' && room.peer && (
@@ -265,6 +306,17 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         </main>
       </>}
       {toast && <div className="toast" role="alert">{toast}</div>}
+      {incomingCall && !activeCall && <div className="cg-incoming-backdrop">
+        <section className="panel cg-incoming" role="dialog" aria-modal="true" aria-label="Appel entrant">
+          <h2>Appel {incomingCall.kind === 'video' ? 'vidéo' : 'audio'} entrant</h2>
+          <p>{incomingCall.callerName || 'Un membre'} t’appelle.</p>
+          <div className="cg-call-actions">
+            <button className="danger" onClick={() => void declineCall()}>Refuser</button>
+            <button className="primary" onClick={() => void acceptCall()}>Décrocher</button>
+          </div>
+        </section>
+      </div>}
+      {activeCall && <CallOverlay call={activeCall} onEnd={() => void finishCall(activeCall)} />}
       {view === 'settings' && <Settings me={me} reload={() => { reload(); refresh(); }} onClose={() => setView('')} onLogout={onLogout} onInstall={() => setView('install')} />}
       {view === 'admin' && <Admin me={me} onClose={() => { setView(''); refresh(); }} />}
       {view === 'install' && <Modal title="Installer CRAZY GANG" onClose={() => setView('')}><InstallGuide /></Modal>}

@@ -62,6 +62,16 @@ describe('accès', () => {
     general = (await owner.req('/api/bootstrap')).body.rooms[0].id;
     expect(owner.cookie).toContain('cg=');
   });
+  it('refuse un appel si les identifiants LiveKit serveur sont absents', async () => {
+    const before = await s.db.query('SELECT count(*)::int AS n FROM calls');
+    const invalid = await owner.req(`/api/rooms/${general}/calls`, 'POST', { kind: 'screen' });
+    expect(invalid.status).toBe(400);
+    const unavailable = await owner.req(`/api/rooms/${general}/calls`, 'POST', { kind: 'audio' });
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.body.error).toContain('pas encore configurés');
+    const after = await s.db.query('SELECT count(*)::int AS n FROM calls');
+    expect(Number(after.rows[0].n)).toBe(Number(before.rows[0].n));
+  });
   it('refuse un visiteur non invité', async () => {
     const v = new User();
     expect((await v.req('/api/bootstrap')).status).toBe(401);
