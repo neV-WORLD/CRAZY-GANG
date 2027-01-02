@@ -1,4 +1,4 @@
-import { Mic, MicOff, PhoneOff, Video, VideoOff, X } from 'lucide-react';
+import { Maximize2, Mic, MicOff, Minus, PhoneOff, PictureInPicture2, Video, VideoOff, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { LiveCall } from './calls';
 
@@ -48,8 +48,14 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
   const [muted, setMuted] = useState(false);
   const [camera, setCamera] = useState(call.kind === 'video');
   const [participants, setParticipants] = useState(1);
+  const [minimized, setMinimized] = useState(false);
+  const [pipSupported, setPipSupported] = useState(false);
   const media = useRef<HTMLDivElement>(null);
   const roomRef = useRef<LiveKitRoom | null>(null);
+
+  useEffect(() => {
+    setPipSupported(typeof document !== 'undefined' && 'pictureInPictureEnabled' in document && document.pictureInPictureEnabled);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,26 +142,53 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
       setError('Accès à la caméra refusé ou indisponible.');
     }
   };
+  const openPictureInPicture = async () => {
+    const video = media.current?.querySelector('video');
+    if (!video || !document.pictureInPictureEnabled || typeof video.requestPictureInPicture !== 'function') {
+      setError('La fenêtre vidéo flottante n’est pas disponible dans ce navigateur.');
+      return;
+    }
+    try {
+      await video.requestPictureInPicture();
+      setMinimized(true);
+      setError('');
+    } catch {
+      setError('Impossible d’ouvrir la vidéo flottante. Tu peux tout de même réduire le panneau d’appel.');
+    }
+  };
+
   const hangup = async () => {
+    const video = media.current?.querySelector('video');
+    if (video && document.pictureInPictureElement === video && document.pictureInPictureEnabled) {
+      await document.exitPictureInPicture().catch(() => {});
+    }
     await roomRef.current?.disconnect();
     onEnd();
   };
 
   return (
-    <div className="cg-call-backdrop">
-      <section className="cg-call panel" role="dialog" aria-modal="true" aria-label="Appel CRAZY GANG">
+    <div className={`cg-call-backdrop${minimized ? ' is-minimized' : ''}`}>
+      <section className={`cg-call panel${minimized ? ' is-minimized' : ''}`}
+        role={minimized ? 'region' : 'dialog'} aria-modal={minimized ? undefined : true} aria-label="Appel CRAZY GANG">
         <header>
           <div><h2>{call.kind === 'video' ? 'Appel vidéo' : 'Appel audio'}</h2><small>{status} · {participants} participant{participants > 1 ? 's' : ''}</small></div>
-          <button onClick={() => void hangup()} aria-label="Terminer l’appel"><X /></button>
+          <div className="cg-call-window-actions">
+            <button type="button" onClick={() => setMinimized((value) => !value)}
+              aria-label={minimized ? 'Agrandir l’appel' : 'Réduire l’appel'}>
+              {minimized ? <Maximize2 /> : <Minus />}
+            </button>
+            <button type="button" className="cg-call-close" onClick={() => void hangup()} aria-label="Terminer l’appel"><X /></button>
+          </div>
         </header>
         {error && <p className="error">{error}</p>}
-        <div className="cg-call-media" ref={media}>
+        <div className={`cg-call-media${minimized ? ' is-minimized' : ''}`} ref={media}>
           {!error && status !== 'Connecté' && <p className="muted">Connexion sécurisée…</p>}
         </div>
-        <footer>
-          <button onClick={() => void toggleMic()}>{muted ? <MicOff /> : <Mic />} {muted ? 'Activer le micro' : 'Couper le micro'}</button>
-          {call.kind === 'video' && <button onClick={() => void toggleCamera()}>{camera ? <Video /> : <VideoOff />} {camera ? 'Désactiver la caméra' : 'Activer la caméra'}</button>}
-          <button className="danger" onClick={() => void hangup()}><PhoneOff /> Raccrocher</button>
+        <footer className={minimized ? 'is-minimized' : ''}>
+          <button type="button" onClick={() => void toggleMic()}>{muted ? <MicOff /> : <Mic />} {muted ? 'Micro activé' : 'Couper le micro'}</button>
+          {call.kind === 'video' && <button type="button" onClick={() => void toggleCamera()}>{camera ? <Video /> : <VideoOff />} {camera ? 'Caméra' : 'Activer caméra'}</button>}
+          {call.kind === 'video' && pipSupported && <button type="button" onClick={() => void openPictureInPicture()}><PictureInPicture2 /> Fenêtre vidéo</button>}
+          <button type="button" className="danger" onClick={() => void hangup()}><PhoneOff /> Raccrocher</button>
         </footer>
       </section>
     </div>
