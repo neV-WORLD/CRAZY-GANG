@@ -1,15 +1,17 @@
-import { Activity as ActivityIcon, ArrowUpRight, ChevronDown, Clock3, Database, Download, FileText, Flag, HardDrive, Hash, History, Link2, MessageSquare, Plus, RefreshCw, SlidersHorizontal, Sparkles, Sticker, Users, X } from 'lucide-react';
+import { Activity as ActivityIcon, ArrowUpRight, ChevronDown, Clock3, Database, Download, FileText, Flag, HardDrive, Hash, History, Link2, MessageSquare, Plus, RefreshCw, SlidersHorizontal, Sparkles, Sticker, Users, X, Layers, Globe } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, upload } from './api';
 import { Modal, size } from './ui';
 import { PERMISSIONS } from '../../server/shared';
 import type { Me } from './types';
+import AdminCommunity from './AdminCommunity';
 
 const SECTIONS = [
   { id: 'Membres', icon: <Users />, hint: 'Accès et permissions' },
   { id: 'Salons', icon: <Hash />, hint: 'Espaces du groupe' },
   { id: 'Stockage', icon: <HardDrive />, hint: 'Médias et quotas' },
   { id: 'Activité', icon: <ActivityIcon />, hint: 'Sécurité et suivi' },
+  { id: 'Communauté', icon: <Globe />, hint: 'Accès, fonds et identité' },
 ] as const;
 
 const roleName = (role: string) => role === 'owner' ? 'Propriétaire' : role === 'admin' ? 'Administrateur' : 'Membre';
@@ -53,6 +55,7 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
     Salons: { eyebrow: 'ESPACES', title: 'Organisation des salons', description: 'Configure les espaces de discussion et les contenus partagés.' },
     Stockage: { eyebrow: 'RESSOURCES', title: 'Stockage et paramètres', description: 'Surveille les fichiers et maîtrise les limites de la plateforme.' },
     Activité: { eyebrow: 'SURVEILLANCE', title: 'Activité du QG', description: 'Consulte les signalements, les événements et les traces administratives.' },
+    Communauté: { eyebrow: 'COMMUNAUTÉ', title: 'Contrôle communautaire', description: 'Gère les demandes d’accès et les arrière-plans partagés.' },
   }[tab];
 
   function settings(e: FormEvent<HTMLFormElement>) {
@@ -118,6 +121,8 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
           <div><span className="admin-eyebrow">{pageMeta.eyebrow} / 0{SECTIONS.findIndex((s) => s.id === tab) + 1}</span><h2>{pageMeta.title}</h2><p>{pageMeta.description}</p></div>
           <span className="admin-section-count">{tab === 'Membres' ? d.members.length : tab === 'Salons' ? d.rooms.length : tab === 'Stockage' ? d.files.length : pendingReports + d.errors.length + d.logs.length}<small>ÉLÉMENTS</small></span>
         </div>
+
+        {tab === 'Communauté' && <AdminCommunity me={me} />}
 
         {tab === 'Membres' && <>
           {can.manage_members && <section className="admin-panel admin-invite-panel">
@@ -186,17 +191,20 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
           <div className="admin-room-grid">
             {d.rooms.filter((r: any) => r.kind === 'theme').map((r: any, i: number) => <article key={r.id} className="admin-room-card">
               <div className="admin-room-card-top"><span className="admin-room-icon">{r.emoji}</span><span className={r.enabled ? 'admin-room-state is-active' : 'admin-room-state'}><i />{r.enabled ? 'OUVERT' : 'FERMÉ'}</span></div>
-              <span className="admin-room-index">ESPACE / 0{i + 1}</span><h3>{r.name}</h3><p>{r.enabled ? 'Accessible aux membres autorisés.' : 'Actuellement masqué aux membres.'}</p>
+              <span className="admin-room-index">{r.parentId ? 'SOUS-SALON' : 'ESPACE'} / 0{i + 1}</span><h3>{r.name}</h3>{r.parentId && <small className="admin-room-parent">↳ {d.rooms.find((p: any) => p.id === r.parentId)?.name || 'Salon parent'}</small>}<p>{r.enabled ? 'Accessible aux membres autorisés.' : 'Actuellement masqué aux membres.'}</p>
               <div className="admin-room-actions">
                 <button type="button" onClick={() => { const name = prompt('Nouveau nom', r.name); if (name) act(api(`/admin/rooms/${r.id}`, 'PATCH', { name })); }}>Renommer</button>
                 <button type="button" className={r.enabled ? 'danger' : 'primary admin-primary'} aria-label={`${r.enabled ? 'Fermer' : 'Ouvrir'} ${r.name}`} onClick={() => act(api(`/admin/rooms/${r.id}`, 'PATCH', { enabled: !r.enabled }))}>{r.enabled ? 'Fermer le salon' : 'Ouvrir le salon'}</button>
+                <button type="button" className="danger" onClick={() => { if (confirm(`Supprimer « ${r.name} » ? Les salons contenant des messages doivent être archivés pour conserver leur historique.`)) act(api(`/admin/rooms/${r.id}`, 'DELETE')); }}>Supprimer</button>
               </div>
             </article>)}
           </div>
           <section className="admin-panel admin-create-room">
             <div className="admin-panel-heading"><span className="admin-panel-icon"><Plus /></span><div><h3>Créer un espace</h3><p>Ajoute un nouveau salon thématique à la communauté.</p></div></div>
-            <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); e.currentTarget.reset(); act(api('/admin/rooms', 'POST', { name: f.get('name') })); }}>
-              <label>NOM DU SALON<input name="name" placeholder="Ex. : Cinéma, Manga, Gaming…" required aria-label="Nom du salon" /></label><button className="primary admin-primary">Ajouter le salon <span><ArrowUpRight /></span></button>
+            <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); e.currentTarget.reset(); act(api('/admin/rooms', 'POST', { name: f.get('name'), parentRoomId: f.get('parentRoomId') || null })); }}>
+              <label>NOM DU SALON<input name="name" placeholder="Ex. : Cinéma, Manga, Gaming…" required aria-label="Nom du salon" /></label>
+              <label>SOUS-SALON DE<select name="parentRoomId" defaultValue=""><option value="">Aucun · salon principal</option>{d.rooms.filter((r: any) => r.kind === 'theme' && !r.parentId).map((r: any) => <option key={r.id} value={r.id}>{r.emoji} {r.name}</option>)}</select></label>
+              <button className="primary admin-primary">Ajouter le salon <span><ArrowUpRight /></span></button>
             </form>
           </section>
           {me.limits.media && <section className="admin-panel admin-sticker-upload"><div className="admin-panel-heading"><span className="admin-panel-icon"><Sticker /></span><div><h3>Identité visuelle du Gang</h3><p>Ajoute un sticker partagé (image autorisée, 2 Mo maximum).</p></div></div><label className="admin-upload-zone"><span>＋</span><b>Choisir un fichier image</b><small>JPG · PNG · WEBP · GIF</small><input type="file" accept=".jpg,.jpeg,.png,.webp,.gif" onChange={(e) => { const f = e.target.files?.[0]; if (f) act(upload(f, f.name, { purpose: 'sticker' }, () => {})); }} /></label></section>}
