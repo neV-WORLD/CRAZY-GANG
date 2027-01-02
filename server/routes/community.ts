@@ -35,6 +35,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
   const id = (req: any) => parse(uuid, req.params.id);
   const staff = async (req: FastifyRequest, reply: FastifyReply, permission: 'manage_rooms' | 'manage_members' = 'manage_rooms') => {
     const me = await ctx.auth(req, reply);
+    if (me.role === 'member') fail(403, 'Réservé à l’administration.');
     need(me, permission);
     return me;
   };
