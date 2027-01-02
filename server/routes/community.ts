@@ -271,6 +271,10 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
       publishAt: z.string().datetime().optional(),
       roomId: uuid.nullable().optional(),
     }).strict(), req.body);
+    if (b.roomId) {
+      const room = (await db.query(`SELECT id FROM rooms WHERE id=$1 AND kind<>'dm' AND enabled=true`, [b.roomId])).rows[0];
+      if (!room) fail(400, 'Salon de destination indisponible.');
+    }
     const changed = (await db.query(
       `UPDATE community_posts SET
          title=coalesce($2,title),body=coalesce($3,body),starts_at=coalesce($4,starts_at),
