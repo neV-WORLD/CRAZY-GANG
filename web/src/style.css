@@ -203,3 +203,16 @@ input[type=range]{padding:0}input[type=time]{width:auto!important;flex:none!impo
  .section-head>button{font-size:10px;padding-inline:7px}
 }
 @media(prefers-reduced-motion:reduce){.live-led{animation:none}}
+
+/* Gestes de conversation : glisser pour répondre, appui long pour réagir */
+.msg{position:relative;touch-action:pan-y;transition:transform .14s ease}
+.msg .bubble{position:relative;touch-action:pan-y;-webkit-touch-callout:none}
+.reply-swipe-hint{position:absolute;top:-25px;left:8px;z-index:2;padding:3px 9px;border:1px solid var(--line);border-radius:99px;background:var(--panel);color:var(--accent);font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.28)}
+.quick-reactions{position:absolute;z-index:16;left:0;bottom:calc(100% + 8px);display:flex;align-items:center;gap:3px;max-width:calc(100vw - 28px);padding:5px;border:1px solid var(--line);border-radius:999px;background:#111722;box-shadow:0 12px 32px rgba(0,0,0,.48),0 0 18px var(--glow);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.quick-reactions::-webkit-scrollbar{display:none}
+.msg.mine .quick-reactions{left:auto;right:0}
+.quick-reactions button{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;min-height:34px;padding:0;border:0;border-radius:50%;background:transparent;font-size:19px;line-height:1}
+.quick-reactions button:hover,.quick-reactions button:focus-visible{background:var(--glow);transform:scale(1.12)}
+.quick-reactions .quick-reaction-close{flex-basis:27px;width:27px;height:27px;margin-left:2px;border:1px solid var(--line);font-size:17px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.msg{transition:none}}
+
