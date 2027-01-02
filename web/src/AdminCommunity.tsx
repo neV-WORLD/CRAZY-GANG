@@ -25,8 +25,8 @@ export default function AdminCommunity({ me }: { me: Me }) {
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
   const [options, setOptions] = useState<Record<string, { position: BackgroundPosition; size: BackgroundSize }>>({});
-  const canRooms = !!me.permissions.manage_rooms;
-  const canMembers = !!me.permissions.manage_members;
+  const canRooms = me.role !== 'member' && !!me.permissions.manage_rooms;
+  const canMembers = me.role !== 'member' && !!me.permissions.manage_members;
 
   async function load() {
     const b = await api<Boot>('/bootstrap');
