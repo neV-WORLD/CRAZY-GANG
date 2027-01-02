@@ -95,6 +95,35 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await b.getByRole('button', { name: 'Expression fou rire' }).click();
   await send(b, 'Enfin ! https://example.org');
   await expect(a.locator('article', { hasText: 'Enfin !' })).toBeVisible();
+
+  // Glissement vers la droite : la conversation prépare une réponse au message précis.
+  const messageBubble = a.locator('article', { hasText: 'Enfin !' }).locator('.bubble');
+  await messageBubble.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const x = r.left + 24, y = r.top + Math.min(28, r.height / 2);
+    const base = { bubbles: true, pointerId: 41, pointerType: 'touch', isPrimary: true, button: 0 };
+    el.dispatchEvent(new PointerEvent('pointerdown', { ...base, clientX: x, clientY: y, buttons: 1 }));
+    el.dispatchEvent(new PointerEvent('pointermove', { ...base, clientX: x + 92, clientY: y, buttons: 1 }));
+    el.dispatchEvent(new PointerEvent('pointerup', { ...base, clientX: x + 92, clientY: y, buttons: 0 }));
+  });
+  await expect(a.locator('.replying')).toContainText('Kira');
+  await expect(a.locator('.replying')).toContainText('Enfin !');
+  await a.getByRole('button', { name: 'Annuler la réponse' }).click();
+
+  // Appui long : la palette rapide apparaît, puis un emoji est appliqué directement.
+  await messageBubble.evaluate(async (el) => {
+    const r = el.getBoundingClientRect();
+    const x = r.left + 24, y = r.top + Math.min(28, r.height / 2);
+    const base = { bubbles: true, pointerId: 42, pointerType: 'touch', isPrimary: true, button: 0 };
+    el.dispatchEvent(new PointerEvent('pointerdown', { ...base, clientX: x, clientY: y, buttons: 1 }));
+    await new Promise((resolve) => setTimeout(resolve, 560));
+    el.dispatchEvent(new PointerEvent('pointerup', { ...base, clientX: x, clientY: y, buttons: 0 }));
+  });
+  const quickBar = a.locator('article', { hasText: 'Enfin !' }).getByRole('group', { name: 'Réactions rapides' });
+  await expect(quickBar).toBeVisible();
+  await quickBar.getByRole('button', { name: 'Réagir 😂' }).click();
+  await expect(b.locator('article', { hasText: 'Enfin !' }).getByRole('button', { name: 'Ajouter 😂' })).toBeVisible();
+
   await b.getByRole('button', { name: 'Emojis et stickers' }).click();
   // Sélecteur complet : recherche en français, drapeau, insertion dans le message.
   await b.getByLabel('Chercher un emoji').fill('benin');
