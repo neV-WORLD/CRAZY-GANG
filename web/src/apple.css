@@ -21,9 +21,9 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 
 /* Contrôles */
 button,input,textarea,select{border-radius:var(--r-s);border-color:var(--hair);background:var(--fill)}
-button{min-height:44px;font-weight:500;transition:transform .22s var(--bounce),background-color .2s,border-color .2s,box-shadow .2s,opacity .2s}
+button{min-height:44px;font-weight:500;transition:transform .22s var(--bounce),scale .22s var(--bounce),background-color .2s,border-color .2s,box-shadow .2s,opacity .2s}
 button:hover{border-color:var(--hair);background-color:rgba(255,255,255,.12)}
-button:active:not(:disabled){transform:scale(.95);transition-duration:.08s}
+button:active:not(:disabled){scale:.95;transition-duration:.08s}
 input,textarea,select{min-height:44px;transition:border-color .2s,box-shadow .2s}
 input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
 input[type=checkbox],input[type=range]{min-height:0}
@@ -178,3 +178,8 @@ h3{font-size:13px;letter-spacing:.01em;text-transform:none;font-weight:600}
 @media (prefers-reduced-transparency:reduce){.rail,.chat>header,.composer,.toast,.veil{backdrop-filter:none;-webkit-backdrop-filter:none;background:#171922}}
 .app:not(.talking) .toast{top:auto;bottom:calc(92px + env(safe-area-inset-bottom))}
 @media (min-width:761px){.chat>header .back{display:none}}
+/* Petits écrans : les cinq onglets se partagent la largeur au lieu de déborder. */
+@media (max-width:760px){
+  .rail button{flex:1 1 0;min-width:0}
+  .rail small{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}

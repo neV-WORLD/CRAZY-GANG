@@ -196,7 +196,7 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await back(b); await nav(b, 'Explorer');
   await b.waitForTimeout(450);
   await b.screenshot({ path: `${SHOTS}/10-explorer.png` });
-  await b.getByRole('button', { name: 'Message privé à Boss' }).click();
+  await b.getByRole('button', { name: 'Écrire à Boss' }).click();
   await expect(b.getByRole('heading', { name: 'Boss' })).toBeVisible();
   await send(b, 'Entre nous seulement');
   await back(a); await a.getByRole('button', { name: /Entre nous seulement/ }).click();
