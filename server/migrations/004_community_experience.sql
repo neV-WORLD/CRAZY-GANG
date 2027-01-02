@@ -50,6 +50,7 @@ CREATE INDEX IF NOT EXISTS access_requests_recent ON access_requests(status, cre
 CREATE TABLE IF NOT EXISTS community_posts(
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   kind text NOT NULL CHECK(kind IN ('event','announcement')),
+  approval_status text NOT NULL DEFAULT 'approved' CHECK(approval_status IN ('pending','approved','rejected')),
   title text NOT NULL CHECK(length(title) BETWEEN 3 AND 100),
   body text NOT NULL CHECK(length(body) BETWEEN 1 AND 3000),
   room_id uuid REFERENCES rooms(id) ON DELETE SET NULL,
