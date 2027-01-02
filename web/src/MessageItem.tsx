@@ -1,4 +1,3 @@
-import { X } from 'lucide-react';
 import { Check, Download, Ellipsis, Flag, Info, Pencil, Pin, Plus, Reply, Trash2, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
