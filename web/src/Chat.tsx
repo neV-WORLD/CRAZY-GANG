@@ -1,11 +1,13 @@
-import { Bell, ChevronLeft, Clock3, Compass, Download, House, Info, MessageCircle, Phone, Search, Shield, UserRound, Video } from 'lucide-react';
+import { Bell, ChevronLeft, Clock3, Compass, Download, House, Info, MessageCircle, Newspaper, Phone, Search, Shield, UserRound, Video } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { api, ApiError, safeGet, safeSet } from './api';
+import { api, ApiError, readOfflineQueue, writeOfflineQueue } from './api';
 import { Avatar, InstallGuide, Modal } from './ui';
 import MessageItem from './MessageItem';
 import Composer, { type Outgoing } from './Composer';
 import Settings from './Settings';
 import Admin from './Admin';
+import CommunityCenter from './CommunityCenter';
+import MemberProfile from './MemberProfile';
 import type { Activity, Boot, Me, Message, Room } from './types';
 import { play, unlockSound } from './sound';
 import { ActivityPage, Details, Explore, Home, MessageInfo } from './pages';
@@ -20,8 +22,8 @@ const merge = (list: Message[], m: Message) => {
   const receipts = old && next ? { total: next.total, delivered: Math.max(old.delivered, next.delivered), read: Math.max(old.read, next.read) } : next || old;
   return list.map((x) => (x.id === m.id ? { ...m, receipts } : x));
 };
-type Section = 'home' | 'messages' | 'explore' | 'activity';
-const NAV: [Section, typeof House, string][] = [['home', House, 'Accueil'], ['messages', MessageCircle, 'Messages'], ['explore', Compass, 'Explorer'], ['activity', Bell, 'Activités']];
+type Section = 'home' | 'messages' | 'explore' | 'activity' | 'community';
+const NAV: [Section, typeof House, string][] = [['home', House, 'Accueil'], ['messages', MessageCircle, 'Messages'], ['explore', Compass, 'Explorer'], ['activity', Bell, 'Activités'], ['community', Newspaper, 'Communauté']];
 const narrow = () => matchMedia('(max-width:760px)').matches;
 type ReactionCelebrationData = {
   key: string; roomId: string; messageId: string; seq: number; actorId: string; emoji: string; preview: string;
@@ -33,7 +35,19 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const [roomId, setRoomId] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
   const [more, setMore] = useState(false);
-  const [pending, setPending] = useState<Outgoing[]>(() => { try { return JSON.parse(safeGet(`cg-queue:${me.id}`) || '[]'); } catch { return []; } });
+  const [pending, setPending] = useState<Outgoing[]>([]);
+  const [queueReady, setQueueReady] = useState(false);
+  const queue = useRef<Outgoing[]>([]);
+  useEffect(() => {
+    let active = true;
+    void readOfflineQueue<Outgoing>(me.id).then((stored) => {
+      if (!active) return;
+      queue.current = stored;
+      setPending(stored);
+      setQueueReady(true);
+    }).catch(() => { if (active) setQueueReady(true); });
+    return () => { active = false; };
+  }, [me.id]);
   const [online, setOnline] = useState<string[]>([]);
   const [connected, setConnected] = useState(false);
   const [typing, setTyping] = useState<Record<string, number>>({});
@@ -41,6 +55,10 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const [conversation, setConversation] = useState(false);
   const [activity, setActivity] = useState<Activity[] | null>(null);
   const [unreadActivity, setUnreadActivity] = useState(0);
+  const [communityVersion, setCommunityVersion] = useState(0);
+  const [profileId, setProfileId] = useState('');
+  const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
+  useEffect(() => { navigator.serviceWorker?.ready.then((registration) => registration.active?.postMessage({ type: 'offline-user', userId: me.id })).catch(() => {}); }, [me.id]);
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -97,11 +115,10 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   }, [load]);
 
   // File d'envoi : conservée localement, identifiant client unique, donc aucun doublon à la reprise.
-  const queue = useRef(pending);
-  const save = (next: Outgoing[]) => { queue.current = next; setPending(next); safeSet(`cg-queue:${me.id}`, next.length ? JSON.stringify(next) : ''); };
+  const save = (next: Outgoing[]) => { queue.current = next; setPending(next); return writeOfflineQueue(me.id, next); };
   const flushing = useRef(false);
   const flush = useCallback(async () => {
-    if (flushing.current) return;
+    if (!queueReady || flushing.current) return;
     flushing.current = true;
     try {
       for (let o = queue.current.find((x) => !x.error); o; o = queue.current.find((x) => !x.error)) {
@@ -116,8 +133,15 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         }
       }
     } finally { flushing.current = false; }
-  }, [notice]); // eslint-disable-line
-  const submit = (o: Outgoing) => { stick.current = true; save([...queue.current, o]); setReply(null); flush(); };
+  }, [notice, queueReady]); // eslint-disable-line
+  const submit = (o: Outgoing) => {
+    if (!queueReady) { notice('Préparation du stockage local… réessaie dans un instant.'); return; }
+    stick.current = true;
+    const next = [...queue.current, o];
+    setReply(null);
+    void save(next).then(() => flush()).catch(() => notice('Le message n’a pas pu être conservé sur cet appareil. Réessaie.'));
+  };
+  useEffect(() => { if (queueReady && connected && networkOnline) void flush(); }, [queueReady, connected, networkOnline, flush]);
 
   useEffect(() => {
     let closed = false, delay = 1000, timer: number;
@@ -144,6 +168,14 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         } else if (type === 'call.ended') {
           setIncomingCall((c) => c?.callId === data.callId ? null : c);
           setActiveCall((c) => c?.callId === data.callId ? null : c);
+        }
+        else if (type === 'community.updated') setCommunityVersion((v) => v + 1);
+        else if (type === 'community.published' || type === 'community.reminder') {
+          setCommunityVersion((v) => v + 1);
+          const prefs = meRef.current.prefs;
+          const targetRoom = data.roomId ? bootRef.current?.rooms.find((r) => r.id === data.roomId) : undefined;
+          const muted = targetRoom?.level === 'none';
+          if (prefs.notify !== false && !prefs.dnd && !muted) notice(data.text || 'Nouvelle activité dans CRAZY GANG.');
         }
         else if (type === 'room.updated') refresh().catch(fail);
         else if (type === 'permission.updated') { reload(); refresh().catch(fail); }
@@ -193,12 +225,14 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
     loadActivity();
     connect();
     addEventListener('pointerdown', unlockSound);
+    const updateNetwork = () => setNetworkOnline(navigator.onLine);
+    addEventListener('online', updateNetwork); addEventListener('offline', updateNetwork);
     const look = () => setSeen((n) => n + 1);
     document.addEventListener('visibilitychange', look);
     const tick = window.setInterval(() => setTyping((t) => ({ ...t })), 2000);
     const back = () => flush();
     addEventListener('online', back);
-    return () => { navigator.serviceWorker?.removeEventListener('message', fromPush); removeEventListener('pointerdown', unlockSound); document.removeEventListener('visibilitychange', look); closed = true; clearTimeout(timer); clearInterval(tick); removeEventListener('online', back); socket.current?.close(); };
+    return () => { navigator.serviceWorker?.removeEventListener('message', fromPush); removeEventListener('pointerdown', unlockSound); removeEventListener('online', updateNetwork); removeEventListener('offline', updateNetwork); document.removeEventListener('visibilitychange', look); closed = true; clearTimeout(timer); clearInterval(tick); removeEventListener('online', back); socket.current?.close(); };
   }, []); // eslint-disable-line
 
   useEffect(() => { if (stick.current) bottom.current?.scrollIntoView({ block: 'end' }); }, [messages, pending, conversation, section]);
@@ -224,13 +258,18 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
     if (p) { setMessages((l) => [...p.messages, ...l]); setMore(p.more); }
   }
 
-  const roomRow = (r: Room) => (
-    <button key={r.id} className={'row' + (r.id === roomId ? ' active' : '')} onClick={() => open(r.id)}>
+  const roomRow = (r: Room, nested = false) => (
+    <button key={r.id} className={'row' + (r.id === roomId ? ' active' : '') + (nested ? ' room-child' : '')} onClick={() => open(r.id)}>
       {r.kind === 'dm' ? <Avatar m={member(r.peer)} online={online.includes(r.peer || '')} size={34} /> : <span className="emoji">{r.emoji}</span>}
       <span className="grow"><b>{title(r)}</b>{r.last && <small>{hidden.has(r.last.userId) ? '…' : r.last.body || '📎 Pièce jointe'}</small>}</span>
       {r.unread > 0 && <span className="badge">{r.unread}</span>}
     </button>
   );
+  const publicRooms = boot.rooms.filter((r) => r.kind !== 'dm');
+  const orderedRooms = publicRooms.filter((r) => !r.parentId).flatMap((parent) => [parent, ...publicRooms.filter((child) => child.parentId === parent.id)]);
+  const activeBackgroundId = room?.backgroundId || boot.appearance?.globalBackgroundId || null;
+  const activeBackgroundPosition = room?.backgroundId ? room.backgroundPosition || 'center' : boot.appearance?.globalBackgroundPosition || 'center';
+  const activeBackgroundSize = room?.backgroundId ? room.backgroundSize || 'cover' : boot.appearance?.globalBackgroundSize || 'cover';
   const unreadTotal = boot.rooms.reduce((n, r) => n + r.unread, 0);
   const peers = room?.kind === 'dm' ? boot.members.filter((m) => m.id === me.id || m.id === room.peer) : boot.members;
   const infoMessage = messages.find((m) => m.id === info);
@@ -262,7 +301,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const go = (s: Section) => { setSection(s); setView(''); if (s === 'messages') setConversation(false); if (s === 'activity' || s === 'home') loadActivity(); };
   const badge = (s: Section) => { const n = s === 'messages' ? unreadTotal : s === 'activity' ? unreadActivity : 0; return n > 0 && <span key={n} className="badge">{n > 99 ? '99+' : n}</span>; };
   return (
-    <div className={'app' + (section === 'messages' && conversation ? ' talking' : '')}>
+    <div className={'app' + (section === 'messages' && conversation ? ' talking' : '')} style={boot.appearance?.globalBackgroundId ? { backgroundImage: `linear-gradient(145deg,rgba(7,11,18,.78),rgba(7,11,18,.84)),url('/api/files/${boot.appearance.globalBackgroundId}')`, backgroundPosition: boot.appearance?.globalBackgroundPosition || 'center', backgroundSize: boot.appearance?.globalBackgroundSize || 'cover', backgroundAttachment: 'fixed' } : undefined}>
       <nav className="rail" aria-label="Navigation principale">
         <img className="logo" src="/logo.svg" alt={boot.groupName} width="42" height="42" />
         {NAV.map(([k, Icon, label]) => <button key={k} className={section === k ? 'on' : ''} aria-current={section === k ? 'page' : undefined} onClick={() => go(k)}><span className="ico" aria-hidden="true"><Icon /></span><small>{label}</small>{badge(k)}</button>)}
@@ -270,16 +309,17 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         {me.role !== 'member' && <button className="extra" onClick={() => setView('admin')}><span className="ico" aria-hidden="true"><Shield /></span><small>Admin</small></button>}
         <button className="extra" onClick={() => setView('install')}><span className="ico" aria-hidden="true"><Download /></span><small>Installer</small></button>
       </nav>
-      {!connected && section !== 'messages' && <div className="offline top" role="status">{navigator.onLine ? 'Reconnexion au serveur…' : 'Hors ligne'}</div>}
-      {section === 'home' && <Home me={me} boot={boot} online={online} activity={activity || []} title={title} open={open} go={go} invite={() => setView('admin')} dm={dm} />}
+      {(!connected || !networkOnline) && section !== 'messages' && <div className="offline top" role="status">{networkOnline ? 'Reconnexion au serveur…' : 'Hors ligne'}</div>}
+      {section === 'home' && <Home me={me} boot={boot} online={online} activity={activity || []} title={title} open={open} go={go} invite={() => setView('admin')} dm={dm} onProfile={setProfileId} />}
       {section === 'activity' && <ActivityPage items={activity} unread={unreadActivity} boot={boot} title={title} open={open} />}
-      {section === 'explore' && <Explore me={me} boot={boot} online={online} title={title} open={open} dm={dm} />}
+      {section === 'explore' && <Explore me={me} boot={boot} online={online} title={title} open={open} dm={dm} onProfile={setProfileId} />}
+      {section === 'community' && <CommunityCenter key={communityVersion} me={me} rooms={boot.rooms} refreshKey={communityVersion} />}
       {section === 'messages' && <>
         <aside className="list">
           <div className="pagehead"><h1>Messages</h1>{(me.role !== 'member') && <button className="mobile-only" onClick={() => setView('admin')} aria-label="Admin"><Shield /></button>}</div>
           <div className="scroll">
-            <h3>Salons</h3>{boot.rooms.filter((r) => r.kind !== 'dm').map(roomRow)}
-            <h3>Messages privés</h3>{boot.rooms.filter((r) => r.kind === 'dm').map(roomRow)}
+            <h3>Salons</h3>{orderedRooms.map((r) => roomRow(r, !!r.parentId))}
+            <h3>Messages privés</h3>{boot.rooms.filter((r) => r.kind === 'dm').map((r) => roomRow(r))}
             {!boot.rooms.some((r) => r.kind === 'dm') && <p className="empty">Choisis un membre dans Explorer pour lui écrire.</p>}
           </div>
         </aside>
@@ -298,18 +338,18 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
               </select>
             )}
           </header>
-        {!connected && <div className="offline" role="status">{navigator.onLine ? 'Reconnexion au serveur…' : 'Hors ligne : ton brouillon est conservé, l’envoi reprendra.'}</div>}
-        <div className="feed scroll" onScroll={(e) => { const el = e.currentTarget; const at = el.scrollHeight - el.scrollTop - el.clientHeight < 80; if (at !== stick.current) { stick.current = at; if (at) setSeen((n) => n + 1); } }}>
+        {(!connected || !networkOnline) && <div className="offline" role="status">{networkOnline ? 'Reconnexion au serveur…' : 'Hors ligne : le contenu chargé reste consultable et ton brouillon sera envoyé au retour du réseau.'}</div>}
+        <div className="feed scroll" style={activeBackgroundId ? { backgroundImage: `linear-gradient(rgba(8,12,20,.70),rgba(8,12,20,.76)),url('/api/files/${activeBackgroundId}')`, backgroundSize: activeBackgroundSize, backgroundPosition: activeBackgroundPosition } : undefined} onScroll={(e) => { const el = e.currentTarget; const at = el.scrollHeight - el.scrollTop - el.clientHeight < 80; if (at !== stick.current) { stick.current = at; if (at) setSeen((n) => n + 1); } }}>
           {more && <button className="link" onClick={older}>Charger les messages précédents</button>}
           {loading && <div className="skeleton" aria-label="Chargement des messages"><i /><i /><i /></div>}
           {loadError && <p className="empty">{loadError} <button className="link" onClick={() => load(roomId)}>Réessayer</button></p>}
           {!loading && !loadError && !messages.length && !pending.length && <p className="empty">Aucun message. Lance la discussion.</p>}
           {messages.map((m) => (
             <MessageItem key={m.id} m={m} me={me} boot={boot} online={online.includes(m.user_id)} hidden={hidden.has(m.user_id)}
-              fresh={fresh.includes(m.id)} focused={focus === m.id} onInfo={() => setInfo(m.id)} isDm={room?.kind === 'dm'} onReply={() => setReply(m)} onDm={() => dm(m.user_id)}
+              fresh={fresh.includes(m.id)} focused={focus === m.id} onInfo={() => setInfo(m.id)} isDm={room?.kind === 'dm'} onReply={() => setReply(m)} onDm={() => dm(m.user_id)} onProfile={() => setProfileId(m.user_id)}
               onChange={(x) => setMessages((l) => merge(l, x))} onError={fail} />
           ))}
-          {pending.filter((o) => o.roomId === roomId).map((o) => (
+          {pending.filter((o) => o.roomId === roomId && !messages.some((m) => m.client_id === o.clientId)).map((o) => (
             <div key={o.clientId} className="msg mine pending">
               <div className="bubble"><p>{o.body || (o.sticker ? 'Sticker' : 'Pièce jointe')}</p>
                 {o.error ? <p className="error">{o.error} <button className="link" onClick={() => save(queue.current.filter((x) => x.clientId !== o.clientId))}>Retirer</button></p> : <small><Clock3 /> envoi en attente…</small>}
@@ -350,6 +390,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
       {activeCall && <CallOverlay call={activeCall} onEnd={() => void finishCall(activeCall)} />}
       {view === 'settings' && <Settings me={me} reload={() => { reload(); refresh(); }} onClose={() => setView('')} onLogout={onLogout} onInstall={() => setView('install')} />}
       {view === 'admin' && <Admin me={me} onClose={() => { setView(''); refresh(); }} />}
+      {profileId && <MemberProfile memberId={profileId} onClose={() => setProfileId('')} onMessage={() => { const id = profileId; setProfileId(''); void dm(id); }} />}
       {view === 'install' && <Modal title="Installer CRAZY GANG" onClose={() => setView('')}><InstallGuide /></Modal>}
       {view === 'details' && room && <Details room={room} name={title(room)} members={peers} online={online} onClose={() => setView('')} open={open} onPinned={() => setView('pinned')}
         onLevel={(level) => api(`/rooms/${room.id}/prefs`, 'PUT', { level }).then(refresh).catch(fail)} />}

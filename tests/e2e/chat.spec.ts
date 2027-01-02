@@ -67,8 +67,11 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await expect(b.getByRole('heading', { name: 'Salut Kira' })).toBeVisible();
   await expect(b.getByRole('heading', { name: 'Portails du Gang' })).toBeVisible();
   await expect(b.getByRole('heading', { name: 'Cercle connecté' })).toBeVisible();
-  await expect(b.getByRole('button', { name: 'Écrire à Boss' })).toBeVisible();
-  await b.getByRole('button', { name: 'Écrire à Boss' }).click();
+  await expect(b.getByRole('button', { name: 'Consulter le profil de Boss' })).toBeVisible();
+  await b.getByRole('button', { name: 'Consulter le profil de Boss' }).click();
+  await expect(b.getByRole('dialog', { name: 'Profil du membre' })).toBeVisible();
+  await expect(b.getByRole('heading', { name: 'Boss' })).toBeVisible();
+  await b.getByRole('button', { name: 'Envoyer un message' }).click();
   await expect(b.getByRole('heading', { name: 'Boss' })).toBeVisible();
   await back(b);
   await nav(b, 'Accueil');
@@ -270,6 +273,18 @@ test('PWA et tailles tablette / ordinateur', async ({ page }) => {
   await page.waitForTimeout(450);
   await page.screenshot({ path: `${SHOTS}/12-accueil-ordinateur.png` });
   await general(page);
+  await expect(page.getByRole('heading', { name: /Salon général/ })).toBeVisible();
+  await send(page, 'Message conservé hors connexion');
+  await expect(page.getByRole('article').getByText('Message conservé hors connexion')).toBeVisible();
+  await page.reload();
+  await general(page);
+  await expect(page.getByRole('article').getByText('Message conservé hors connexion')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await page.context().setOffline(true);
+  await page.reload();
+  await general(page);
+  await expect(page.getByRole('article').getByText('Message conservé hors connexion')).toBeVisible();
+  await page.context().setOffline(false);
   for (const [w, h, n] of [[820, 1180, 'tablette'], [1366, 850, 'ordinateur']] as const) {
     await page.setViewportSize({ width: w, height: h });
     await expect(page.getByRole('heading', { name: /Salon général/ })).toBeVisible();

@@ -40,7 +40,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
 
   const findInvite = async (t: string) => {
     const { rows } = await db.query(
-      `SELECT i.id, i.target_user_id, u.nickname FROM invitations i LEFT JOIN users u ON u.id=i.target_user_id
+      `SELECT i.id, i.target_user_id, i.target_nickname_key, coalesce(u.nickname,i.target_nickname) AS nickname FROM invitations i LEFT JOIN users u ON u.id=i.target_user_id
         WHERE i.token_hash=$1 AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at>now()`, [sha(t)]);
     if (!rows[0]) fail(404, 'Invitation invalide, expirée ou déjà utilisée.');
     return rows[0];
@@ -59,7 +59,11 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     const h = await hashSecret(b.secret);
     const userId = await tx(db, async (c) => {
       const i = (await c.query(
-        'UPDATE invitations SET used_at=now() WHERE token_hash=$1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now() RETURNING id,target_user_id', [sha(b.token)])).rows[0];
+        `UPDATE invitations SET used_at=now()
+          WHERE token_hash=$1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now()
+            AND (target_nickname_key IS NULL OR target_nickname_key=$2)
+          RETURNING id,target_user_id,target_nickname_key`,
+        [sha(b.token), b.nickname ? nickKey(b.nickname) : null])).rows[0];
       if (!i) fail(404, 'Invitation invalide, expirée ou déjà utilisée.');
       let id: string = i.target_user_id;
       if (id) {
@@ -118,11 +122,11 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/api/me', async (req, reply) => {
     const me = await ctx.auth(req, reply);
-    const u = (await db.query('SELECT status_text,avatar_color,avatar_attachment_id,prefs FROM users WHERE id=$1', [me.id])).rows[0];
+    const u = (await db.query('SELECT status_text,bio,avatar_color,avatar_attachment_id,prefs FROM users WHERE id=$1', [me.id])).rows[0];
     const s = await ctx.settings.get();
     return {
       id: me.id, nickname: me.nickname, role: me.role, csrf: me.csrf, permissions: me.permissions,
-      status: u.status_text, color: u.avatar_color, avatar: u.avatar_attachment_id, prefs: u.prefs,
+      status: u.status_text, bio: u.bio, color: u.avatar_color, avatar: u.avatar_attachment_id, prefs: u.prefs,
       limits: { maxFileSize: s.maxFileSize, media: !!ctx.storage, disabledTypes: s.disabledTypes, allowNicknameChange: s.allowNicknameChange },
       vapidPublicKey: config.vapid?.publicKey || null,
     };
@@ -131,7 +135,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   app.patch('/api/me', async (req, reply) => {
     const me = await ctx.auth(req, reply);
     const b = parse(z.object({
-      nickname: nickname.optional(), status: z.string().max(80).optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      nickname: nickname.optional(), status: z.string().max(80).optional(), bio: z.string().trim().max(280).optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
       avatar: uuid.nullable().optional(),
       prefs: z.object({
         theme: z.enum(['holo', 'ember']), sound: z.boolean(), notify: z.boolean(), push: z.boolean(), presence: z.boolean(),
@@ -153,9 +157,9 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
       if (!a.rowCount) fail(400, 'Avatar invalide.');
     }
     await db.query(
-      `UPDATE users SET status_text=coalesce($2,status_text), avatar_color=coalesce($3,avatar_color),
-         avatar_attachment_id=CASE WHEN $4 THEN $5::uuid ELSE avatar_attachment_id END, prefs=prefs||$6::jsonb WHERE id=$1`,
-      [me.id, b.status ?? null, b.color ?? null, b.avatar !== undefined, b.avatar ?? null, JSON.stringify(b.prefs ?? {})]);
+      `UPDATE users SET status_text=coalesce($2,status_text), bio=coalesce($3,bio), avatar_color=coalesce($4,avatar_color),
+         avatar_attachment_id=CASE WHEN $5 THEN $6::uuid ELSE avatar_attachment_id END, prefs=prefs||$7::jsonb WHERE id=$1`,
+      [me.id, b.status ?? null, b.bio ?? null, b.color ?? null, b.avatar !== undefined, b.avatar ?? null, JSON.stringify(b.prefs ?? {})]);
     if (b.prefs?.presence !== undefined) hub.setVisible(me.id, b.prefs.presence);
     hub.broadcast('room.updated', {});
     return { ok: true };

@@ -42,7 +42,9 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     const stats = (await db.query(
       `SELECT pg_database_size(current_database())::float8 AS "dbBytes", (SELECT count(*)::int FROM messages) AS messages,
               (SELECT count(*)::int FROM messages WHERE created_at>now()-interval '24 hours') AS "messages24h"`)).rows[0];
-    const rooms = (await db.query(`SELECT id,kind,name,emoji,enabled FROM rooms WHERE kind<>'dm' ORDER BY kind, created_at, name`)).rows;
+    const rooms = (await db.query(`SELECT r.id,r.kind,r.name,r.emoji,r.enabled,r.parent_room_id AS "parentId",ra.background_attachment_id AS "backgroundId",
+              ra.background_position AS "backgroundPosition",ra.background_size AS "backgroundSize"
+         FROM rooms r LEFT JOIN room_appearance ra ON ra.room_id=r.id WHERE r.kind<>'dm' ORDER BY r.kind,r.parent_room_id NULLS FIRST,r.sort_order,r.created_at,r.name`)).rows;
     const logs = (await db.query(
       `SELECT l.action,l.target,l.details,l.created_at,u.nickname AS actor FROM admin_audit_logs l LEFT JOIN users u ON u.id=l.actor_id ORDER BY l.id DESC LIMIT 100`)).rows;
     const reports = (await db.query(
@@ -120,18 +122,43 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
   const roomBody = z.object({ name: displayName, emoji: z.string().min(1).max(8), enabled: z.boolean() });
   app.post('/api/admin/rooms', async (req, reply) => {
     const me = await staff(req, reply, 'manage_rooms');
-    const b = parse(roomBody.partial({ emoji: true, enabled: true }), req.body);
-    await db.query(`INSERT INTO rooms(kind,name,emoji) VALUES('theme',$1,$2)`, [b.name, b.emoji || '💬']);
+    const b = parse(z.object({ name: displayName, emoji: z.string().min(1).max(8).optional(), parentRoomId: uuid.nullable().optional() }).strict(), req.body);
+    if (b.parentRoomId) {
+      const parent = (await db.query(`SELECT id FROM rooms WHERE id=$1 AND kind='theme' AND parent_room_id IS NULL AND enabled=true`, [b.parentRoomId])).rows[0];
+      if (!parent) fail(400, 'Choisis un salon parent actif de premier niveau.');
+    }
+    await db.query(`INSERT INTO rooms(kind,name,emoji,parent_room_id) VALUES('theme',$1,$2,$3)`, [b.name, b.emoji || '💬', b.parentRoomId ?? null]);
     await audit(me.id, 'room.create', b.name);
     hub.broadcast('room.updated', {});
     return { ok: true };
   });
   app.patch('/api/admin/rooms/:id', async (req, reply) => {
     const me = await staff(req, reply, 'manage_rooms');
-    const b = parse(roomBody.partial(), req.body);
-    await db.query(`UPDATE rooms SET name=coalesce($2,name), emoji=coalesce($3,emoji), enabled=coalesce($4,enabled) WHERE id=$1 AND kind='theme'`,
-      [id(req), b.name ?? null, b.emoji ?? null, b.enabled ?? null]);
+    const b = parse(roomBody.partial().extend({ parentRoomId: uuid.nullable().optional() }).strict(), req.body);
+    if (b.parentRoomId) {
+      const parent = (await db.query(`SELECT id FROM rooms WHERE id=$1 AND kind='theme' AND parent_room_id IS NULL AND id<>$2 AND enabled=true`, [b.parentRoomId, id(req)])).rows[0];
+      if (!parent) fail(400, 'Choisis un salon parent actif de premier niveau.');
+    }
+    await db.query(`UPDATE rooms SET name=coalesce($2,name), emoji=coalesce($3,emoji), enabled=coalesce($4,enabled),
+        parent_room_id=CASE WHEN $5::boolean THEN $6::uuid ELSE parent_room_id END
+        WHERE id=$1 AND kind='theme'`,
+      [id(req), b.name ?? null, b.emoji ?? null, b.enabled ?? null, b.parentRoomId !== undefined, b.parentRoomId ?? null]);
     await audit(me.id, 'room.update', id(req), b);
+    hub.broadcast('room.updated', {});
+    return { ok: true };
+  });
+
+  app.delete('/api/admin/rooms/:id', async (req, reply) => {
+    const me = await staff(req, reply, 'manage_rooms');
+    const roomId = id(req);
+    const room = (await db.query(`SELECT id FROM rooms WHERE id=$1 AND kind='theme'`, [roomId])).rows[0];
+    if (!room) fail(404, 'Salon introuvable.');
+    const children = await db.query('SELECT 1 FROM rooms WHERE parent_room_id=$1 LIMIT 1', [roomId]);
+    if (children.rowCount) fail(409, 'Supprime ou déplace d’abord les sous-salons.');
+    const messages = await db.query('SELECT 1 FROM messages WHERE room_id=$1 LIMIT 1', [roomId]);
+    if (messages.rowCount) fail(409, 'Ce salon contient des messages : ferme-le pour conserver son historique.');
+    await db.query('DELETE FROM rooms WHERE id=$1', [roomId]);
+    await audit(me.id, 'room.delete', roomId);
     hub.broadcast('room.updated', {});
     return { ok: true };
   });

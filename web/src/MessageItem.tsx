@@ -67,11 +67,11 @@ function Status({ m, isDm, onInfo }: { m: Message; isDm: boolean; onInfo: () => 
 }
 type Props = {
   m: Message; me: Me; boot: Boot; online: boolean; hidden: boolean; isDm: boolean; fresh: boolean; focused: boolean; onInfo: () => void;
-  onReply: () => void; onDm: () => void; onChange: (m: Message) => void; onError: (e: unknown) => void;
+  onReply: () => void; onDm: () => void; onProfile: () => void; onChange: (m: Message) => void; onError: (e: unknown) => void;
 };
 type MessageGesture = { pointerId: number; startX: number; startY: number; moved: boolean; held: boolean; timer: number };
 
-export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, focused, onInfo, onReply, onDm, onChange, onError }: Props) {
+export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, focused, onInfo, onReply, onDm, onProfile, onChange, onError }: Props) {
   const [menu, setMenu] = useState(false);
   const [all, setAll] = useState(false);
   const [edit, setEdit] = useState<string | null>(null);
@@ -157,7 +157,7 @@ export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, 
       onPointerCancel={pointerCancel}
       onContextMenu={(e) => { if ((e.target as HTMLElement).closest('.bubble')) e.preventDefault(); }}
     >
-      <button className="plain" onClick={mine ? undefined : onDm} aria-label={mine ? 'Moi' : `Écrire à ${who?.nickname}`}><Avatar m={who} expression={m.expression} online={online} /></button>
+      <button className="plain" onClick={onProfile} aria-label={`Voir le profil de ${who?.nickname || 'ce membre'}`}><Avatar m={who} expression={m.expression} online={online} /></button>
       <div className="bubble">
         {swipeX > 28 && <span className="reply-swipe-hint" aria-hidden="true">↩ Répondre</span>}
         {quickReactions && can.react && !m.deleted_at && (
@@ -171,7 +171,7 @@ export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, 
             {all && <div className="quick-reaction-picker"><Suspense fallback={<p className="muted">Chargement…</p>}><EmojiPicker onPick={(e) => { setAll(false); react(e); }} /></Suspense></div>}
           </div>
         )}
-        <header><b style={{ color: who?.color }}>{who?.nickname || 'Ancien membre'}</b>
+        <header><button type="button" className="msg-author" onClick={onProfile} style={{ color: who?.color }}>{who?.nickname || 'Ancien membre'}</button>
           <time>{new Date(m.created_at).toLocaleString('fr', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>
           {m.pinned_at && <span title="Épinglé">📌</span>}
           {!m.deleted_at && <button className="more" onClick={() => setMenu(!menu)} aria-label="Actions du message" aria-expanded={menu}>⋯</button>}
@@ -204,6 +204,7 @@ export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, 
             {mine && can.edit_own && m.body && <button onClick={() => { setEdit(m.body); setMenu(false); }}><Pencil /> Modifier</button>}
             {(mine ? can.delete_own : can.delete_any) && <button onClick={() => confirm('Supprimer ce message ?') && act(api(`/messages/${m.id}`, 'DELETE'))}><Trash2 /> Supprimer</button>}
             {can.pin && <button onClick={() => act(api(`/messages/${m.id}/pin`, 'POST', {}))}><Pin /> {m.pinned_at ? 'Désépingler' : 'Épingler'}</button>}
+            {!mine && <button onClick={onDm}><Reply /> Envoyer un message privé</button>}
             {!mine && <button onClick={() => { const reason = prompt('Pourquoi signaler ce message ?'); if (reason) act(api(`/messages/${m.id}/report`, 'POST', { reason }), false); }}><Flag /> Signaler</button>}
           </div>
         )}

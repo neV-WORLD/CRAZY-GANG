@@ -348,3 +348,151 @@ describe('configuration Neon', () => {
     expect(c.objectStorage).toBeNull();
   });
 });
+
+
+describe('expérience communautaire', () => {
+  it('admission sur demande : refus réservé aux admins, approbation et invitation à usage unique', async () => {
+    const visitor = new User();
+    const request = await visitor.req('/api/access-requests', 'POST', {
+      nickname: 'VisiteurTest',
+      contact: '',
+      reason: 'Je souhaite rejoindre cette communauté privée.',
+    });
+    expect(request.status).toBe(200);
+    expect((await alice.req('/api/admin/access-requests')).status).toBe(403);
+    const list = await owner.req('/api/admin/access-requests');
+    expect(list.status).toBe(200);
+    const item = list.body.requests.find((r: any) => r.nickname === 'VisiteurTest');
+    expect(item).toBeTruthy();
+    const approved = await owner.req('/api/admin/access-requests/' + item.id + '/decision', 'POST', { decision: 'approve' });
+    expect(approved.status).toBe(200);
+    const token = String(approved.body.path).split('=')[1];
+    expect(token).toBeTruthy();
+    const checked = await visitor.req('/api/invite/check', 'POST', { token });
+    expect(checked.status).toBe(200);
+    expect(checked.body.nickname).toBe('VisiteurTest');
+    expect((await visitor.req('/api/invite/accept', 'POST', { token, nickname: 'AutreVisiteur', secret: 'secret-autre-visiteur' })).status).toBe(404);
+    expect((await visitor.req('/api/invite/accept', 'POST', { token, nickname: 'VisiteurTest', secret: 'secret-visiteur-test' })).status).toBe(200);
+    expect((await new User().req('/api/invite/accept', 'POST', { token, nickname: 'AutreVisiteur', secret: 'secret-autre-visiteur' })).status).toBe(404);
+  });
+
+  it('sous-salons hiérarchisés : seuls les admins peuvent les créer et le parent contrôle leur accès', async () => {
+    expect((await alice.req('/api/admin/rooms', 'POST', { name: 'Sous-salon interdit' })).status).toBe(403);
+    expect((await owner.req('/api/admin/rooms', 'POST', { name: 'Zone communautaire test' })).status).toBe(200);
+    const overview = (await owner.req('/api/admin/overview')).body;
+    const parent = overview.rooms.find((r: any) => r.name === 'Zone communautaire test');
+    expect(parent).toBeTruthy();
+    expect((await owner.req('/api/admin/rooms', 'POST', { name: 'Espace enfant test', parentRoomId: parent.id })).status).toBe(200);
+    const boot = await alice.req('/api/bootstrap');
+    const child = boot.body.rooms.find((r: any) => r.name === 'Espace enfant test');
+    expect(child?.parentId).toBe(parent.id);
+    expect((await say(alice, child.id, 'Message dans le sous-salon')).status).toBe(200);
+    await owner.req('/api/admin/rooms/' + parent.id, 'PATCH', { enabled: false });
+    expect((await alice.req('/api/rooms/' + child.id + '/messages')).status).toBe(404);
+    await owner.req('/api/admin/rooms/' + parent.id, 'PATCH', { enabled: true });
+    expect((await alice.req('/api/rooms/' + child.id + '/messages')).status).toBe(200);
+  });
+
+  it('profils publics : le statut et la biographie sont visibles, les secrets ne le sont jamais', async () => {
+    const bio = 'Présentation publique du propriétaire.';
+    expect((await owner.req('/api/me', 'PATCH', { bio })).status).toBe(200);
+    const profile = await alice.req('/api/members/' + owner.id + '/profile');
+    expect(profile.status).toBe(200);
+    expect(profile.body.bio).toBe(bio);
+    expect(profile.body.nickname).toBe('Boss');
+    expect(profile.body).not.toHaveProperty('secret_hash');
+    expect(profile.body).not.toHaveProperty('csrf');
+    await owner.req('/api/me', 'PATCH', { bio: '' });
+  });
+
+  it('événements : publication, inscription, annonce épinglée et programmation', async () => {
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+    const event = await owner.req('/api/admin/community/posts', 'POST', {
+      kind: 'event', title: 'Rencontre test', body: 'Événement de contrôle automatisé.',
+      startsAt: future, location: 'En ligne', publishAt: new Date(Date.now() - 1000).toISOString(),
+    });
+    expect(event.status).toBe(200);
+    expect(event.body.publishedAt).toBeTruthy();
+    expect((await alice.req('/api/community/posts/' + event.body.id + '/rsvp', 'PUT', { status: 'going' })).status).toBe(200);
+    let community = await alice.req('/api/community');
+    const visibleEvent = community.body.posts.find((p: any) => p.id === event.body.id);
+    expect(visibleEvent.myRsvp).toBe('going');
+    expect(visibleEvent.going).toBe(1);
+
+    const announcement = await owner.req('/api/admin/community/posts', 'POST', {
+      kind: 'announcement', title: 'Annonce test', body: 'Annonce officielle de contrôle.',
+      publishAt: new Date(Date.now() - 1000).toISOString(),
+    });
+    expect(announcement.status).toBe(200);
+    const pinned = await owner.req('/api/admin/community/posts/' + announcement.body.id + '/pin', 'POST', {});
+    expect(pinned.status).toBe(200);
+    expect(pinned.body.pinnedAt).toBeTruthy();
+    community = await alice.req('/api/community');
+    expect(community.body.posts.find((p: any) => p.id === announcement.body.id).pinnedAt).toBeTruthy();
+
+    const scheduled = await owner.req('/api/admin/community/posts', 'POST', {
+      kind: 'announcement', title: 'Annonce programmée', body: 'Publication différée de contrôle.',
+      publishAt: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    expect(scheduled.status).toBe(200);
+    expect(scheduled.body.publishedAt).toBeNull();
+    community = await alice.req('/api/community');
+    expect(community.body.posts.some((p: any) => p.id === scheduled.body.id)).toBe(false);
+    const queue = await owner.req('/api/admin/community/scheduled');
+    expect(queue.body.some((p: any) => p.id === scheduled.body.id)).toBe(true);
+    expect((await alice.req('/api/admin/community/scheduled')).status).toBe(403);
+  });
+
+  it('un membre peut proposer un événement, mais pas le publier sans validation', async () => {
+    const proposal = await alice.req('/api/community/proposals', 'POST', {
+      title: 'Proposition communautaire',
+      body: 'Une rencontre proposée par un membre.',
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      location: 'En ligne', roomId: null,
+    });
+    expect(proposal.status).toBe(200);
+    expect((await alice.req('/api/admin/community/proposals')).status).toBe(403);
+    const pending = await owner.req('/api/admin/community/proposals');
+    expect(pending.body.some((p: any) => p.id === proposal.body.id)).toBe(true);
+    expect((await alice.req('/api/admin/community/proposals/' + proposal.body.id + '/decision', 'POST', { decision: 'approve' })).status).toBe(403);
+    expect((await owner.req('/api/admin/community/proposals/' + proposal.body.id + '/decision', 'POST', { decision: 'approve' })).status).toBe(200);
+    const community = await alice.req('/api/community');
+    expect(community.body.posts.some((p: any) => p.id === proposal.body.id)).toBe(true);
+  });
+
+  it('fonds, flux RSS et notifications respectent les permissions et valeurs par défaut', async () => {
+    const prefs = await s.db.query("SELECT prefs->>'notify' AS notify FROM users WHERE id=$1", [alice.id]);
+    expect(prefs.rows[0]?.notify).toBe('true');
+
+    expect((await alice.req('/api/uploads', 'POST', { filename: 'fond.png', size: PNG.length, purpose: 'background' })).status).toBe(403);
+    expect((await alice.req('/api/admin/appearance/global', 'PATCH', { attachmentId: null })).status).toBe(403);
+    expect((await alice.req(`/api/admin/appearance/rooms/${general}`, 'PATCH', { attachmentId: null })).status).toBe(403);
+    expect((await alice.req('/api/admin/news-sources')).status).toBe(403);
+    expect((await alice.req('/api/admin/news-sources/ign', 'PATCH', { enabled: false })).status).toBe(403);
+
+    const image = await sendFile(owner, 'fond-admin.png', PNG, general, { purpose: 'background' });
+    expect(image.status).toBe(200);
+    const attachmentId = image.body.id;
+    expect((await owner.req('/api/admin/appearance/global', 'PATCH', { attachmentId, position: 'center', size: 'cover' })).status).toBe(200);
+    expect((await owner.req(`/api/admin/appearance/rooms/${general}`, 'PATCH', { attachmentId, position: 'top', size: 'contain' })).status).toBe(200);
+
+    const global = await s.db.query('SELECT global_background_attachment_id FROM app_appearance WHERE singleton=true');
+    expect(global.rows[0].global_background_attachment_id).toBe(attachmentId);
+    const room = await s.db.query('SELECT background_attachment_id FROM room_appearance WHERE room_id=$1', [general]);
+    expect(room.rows[0].background_attachment_id).toBe(attachmentId);
+    expect((await alice.req(`/api/files/${attachmentId}`)).status).toBe(302);
+
+    const sources = await owner.req('/api/admin/news-sources');
+    expect(sources.status).toBe(200);
+    expect(sources.body.some((source: any) => source.id === 'ign')).toBe(true);
+    expect(sources.body.every((source: any) => !('feed_url' in source))).toBe(true);
+    expect((await owner.req('/api/admin/news-sources/ign', 'PATCH', { enabled: false })).status).toBe(200);
+    expect((await owner.req('/api/admin/news-sources/ign', 'PATCH', { enabled: true })).status).toBe(200);
+    const community = await alice.req('/api/community');
+    expect(community.body.sources.some((source: any) => source.id === 'ign')).toBe(true);
+    expect(community.body.sources.every((source: any) => !('feed_url' in source))).toBe(true);
+
+    await owner.req('/api/admin/appearance/global', 'PATCH', { attachmentId: null });
+    await owner.req(`/api/admin/appearance/rooms/${general}`, 'PATCH', { attachmentId: null });
+  });
+});
