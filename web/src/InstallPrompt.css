@@ -118,3 +118,18 @@
   .cg-install-card { animation: none; }
   .cg-install-actions button { transition: none; }
 }
+
+/* L’invitation reste discrète : au-dessus de la barre d’onglets, et jamais par-dessus
+   une conversation ou une fenêtre ouverte. */
+@media (max-width: 760px) {
+  .cg-install-wrap { inset: auto 0 calc(82px + env(safe-area-inset-bottom)); padding: 0 10px; }
+  .cg-install-card { padding: 12px; }
+  .cg-install-logo { width: 40px; height: 40px; flex-basis: 40px; padding: 5px; }
+  .cg-install-heading { gap: 10px; align-items: center; }
+  .cg-install-eyebrow, .cg-install-copy p { display: none; }
+  .cg-install-copy h2 { font-size: 15px; }
+  .cg-install-actions { margin-top: 10px; }
+}
+body:has(.app.talking) .cg-install-wrap,
+body:has(.app [role="dialog"]) .cg-install-wrap,
+body:has(.member-profile-modal) .cg-install-wrap { display: none; }
