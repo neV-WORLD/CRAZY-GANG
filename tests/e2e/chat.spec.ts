@@ -227,6 +227,12 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
 
 test('PWA et tailles tablette / ordinateur', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Rejoins le gang en un geste.' })).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: 'Comment installer ?' }).click();
+  await expect(page.locator('.cg-install-help')).toContainText('Ouvre le menu du navigateur');
+  await page.getByRole('button', { name: 'Plus tard' }).click();
+  await expect(page.getByRole('heading', { name: 'Rejoins le gang en un geste.' })).toHaveCount(0);
+
   const manifest = await (await page.request.get('/manifest.webmanifest')).json();
   expect(manifest.display).toBe('standalone');
   for (const i of manifest.icons) expect((await page.request.get(i.src)).ok()).toBe(true);
