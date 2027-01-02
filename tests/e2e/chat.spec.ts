@@ -38,6 +38,11 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
 
   // Deux invitations individuelles depuis le panneau.
   await openAdmin(a);
+  await expect(a.locator('.admin-shell')).toBeVisible();
+  await expect(a.locator('.admin-hero')).toContainText('Contrôle du');
+  await expect(a.locator('.admin-metric')).toHaveCount(4);
+  expect(await a.locator('.admin-shell').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await a.screenshot({ path: `${SHOTS}/13-admin-command-center.png` });
   const links: string[] = [];
   for (let i = 0; i < 2; i++) {
     const before = links[0] || '';
