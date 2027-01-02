@@ -300,7 +300,14 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
           ))}
           <div ref={bottom} />
         </div>
-        <div className="typing" aria-live="polite">{writing.length ? <>{writing.join(', ')} écrit<span className="dots"><i /><i /><i /></span></> : ''}</div>
+        <div className="typing" role="status" aria-live="polite" aria-atomic="true">
+          {writing.length ? (
+            <span className="typing-indicator">
+              <span>{writing.length === 1 ? `${writing[0]} est en train d’écrire` : `${writing.join(', ')} écrivent`}</span>
+              <span className="dots" aria-hidden="true"><i /><i /><i /></span>
+            </span>
+          ) : null}
+        </div>
         {roomId && <Composer key={roomId} roomId={roomId} me={me} boot={boot} reply={reply} cancelReply={() => setReply(null)} onSend={submit} onError={fail}
           onTyping={() => socket.current?.readyState === 1 && socket.current.send(JSON.stringify({ type: 'typing', roomId }))} />}
         </main>
