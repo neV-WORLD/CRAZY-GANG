@@ -20,30 +20,32 @@ export default function MemberProfile({ memberId, onClose, onMessage }: {
       .catch((e) => { if (active) setError((e as Error).message); });
     return () => { active = false; };
   }, [memberId]);
+
   return (
     <Modal title="Profil du membre" onClose={onClose}>
       {!profile && !error && <div className="member-profile-loading"><span className="skeleton" /><b>Chargement du profil…</b></div>}
       {error && <p className="error" role="alert">{error}</p>}
       {profile && <>
         <div className="member-profile">
-        <section className="member-profile-hero" style={{ borderColor: `${profile.color}66` }}>
-          <div className="member-profile-avatar">
-            {profile.avatar ? <img src={`/api/files/${profile.avatar}`} alt={`Photo de ${profile.nickname}`} /> : <Avatar m={profile} size={88} />}
-            {profile.online && <i aria-label="En ligne" />}
+          <section className="member-profile-hero" style={{ borderColor: `${profile.color}66` }}>
+            <div className="member-profile-avatar">
+              {profile.avatar ? <img src={`/api/files/${profile.avatar}`} alt={`Photo de ${profile.nickname}`} /> : <Avatar m={profile} size={88} />}
+              {profile.online && <i aria-label="En ligne" />}
+            </div>
+            <div className="member-profile-identity">
+              <span className="member-profile-eyebrow">{roleName(profile.role)} · CRAZY GANG</span>
+              <h2>{profile.nickname}</h2>
+              <p>{profile.status || (profile.online ? 'En ligne' : 'Hors ligne')}</p>
+              <span className={profile.online ? 'member-profile-presence on' : 'member-profile-presence'}><i />{profile.online ? 'EN LIGNE' : 'HORS LIGNE'}</span>
+            </div>
+          </section>
+          <section className="member-profile-about">
+            <span>À PROPOS</span>
+            <p>{profile.bio || 'Ce membre n’a pas encore ajouté de présentation.'}</p>
+          </section>
+          <div className="member-profile-footer">
+            <small>Membre depuis le {new Date(profile.joinedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</small>
           </div>
-          <div className="member-profile-identity">
-            <span className="member-profile-eyebrow">{roleName(profile.role)} · CRAZY GANG</span>
-            <h2>{profile.nickname}</h2>
-            <p>{profile.status || (profile.online ? 'En ligne' : 'Hors ligne')}</p>
-            <span className={profile.online ? 'member-profile-presence on' : 'member-profile-presence'}><i />{profile.online ? 'EN LIGNE' : 'HORS LIGNE'}</span>
-          </div>
-        </section>
-        <section className="member-profile-about">
-          <span>À PROPOS</span>
-          <p>{profile.bio || 'Ce membre n’a pas encore ajouté de présentation.'}</p>
-        </section>
-        <div className="member-profile-footer">
-          <small>Membre depuis le {new Date(profile.joinedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</small>
         </div>
         {!profile.isSelf && onMessage && <button className="primary member-profile-message" type="button" onClick={onMessage}>Envoyer un message</button>}
       </>}
