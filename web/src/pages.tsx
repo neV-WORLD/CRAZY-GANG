@@ -85,7 +85,7 @@ export function Home({ me, boot, online, activity, title, open, go, invite, dm, 
           <p className="lobby-intro">{others.length ? 'Ces membres sont disponibles dans le QG.' : 'Le QG est calme pour le moment.'}</p>
           <div className="presence-list">
             {others.slice(0, 8).map((m) => (
-              <button key={m.id} className="presence-card" onClick={() => onProfile(m.id)} aria-label={`Écrire à ${m.nickname}`}>
+              <button key={m.id} className="presence-card" onClick={() => onProfile(m.id)} aria-label={`Consulter le profil de ${m.nickname}`}>
                 <Avatar m={m} online size={42} />
                 <span className="grow"><b>{m.nickname}</b><small>{m.status || 'En ligne maintenant'}</small></span>
                 <span className="presence-arrow" aria-hidden="true"><ChevronRight /></span>
