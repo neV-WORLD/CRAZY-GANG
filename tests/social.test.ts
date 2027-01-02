@@ -121,7 +121,8 @@ describe('centre d’activités', () => {
     expect(feedItems[0]).toMatchObject({ kind: 'mention', actorId: bob.id, messageId: message.body.id });
     await alice.req('/api/me', 'PATCH', { nickname: 'Alice' });
   });
-  it('dédoublonne les réactions et se marque lue avec la conversation', async () => {    const m = await say(bob, general, 'Réagissez');
+  it('dédoublonne les réactions et se marque lue avec la conversation', async () => {
+    const m = await say(bob, general, 'Réagissez');
     await alice.req(`/api/messages/${m.body.id}/reactions`, 'POST', { emoji: '🔥' });
     await alice.req(`/api/messages/${m.body.id}/reactions`, 'POST', { emoji: '👑' });
     expect((await feed(bob, '')).items.filter((x) => x.messageId === m.body.id)).toHaveLength(1);
