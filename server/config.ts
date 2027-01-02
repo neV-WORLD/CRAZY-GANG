@@ -25,6 +25,9 @@ export function loadConfig(env = process.env) {
     objectStorage,
     storageHardLimit: num(env.STORAGE_LIMIT_BYTES, 4_000_000_000),
     fileHardLimit: num(env.MAX_FILE_BYTES, 1_000_000_000),
+    livekitUrl: env.LIVEKIT_URL || '',
+    livekitApiKey: env.LIVEKIT_API_KEY || '',
+    livekitApiSecret: env.LIVEKIT_API_SECRET || '',
     vapid: env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
       ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT || 'mailto:admin@example.com' }
       : null,
