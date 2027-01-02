@@ -139,6 +139,7 @@ export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, 
     if (apply) onChange(x as Message);
     setMenu(false);
     setQuickReactions(false);
+    setAll(false);
   }).catch(onError);
   const react = (emoji: string) => act(api(`/messages/${m.id}/reactions`, 'POST', { emoji }));
 
@@ -164,7 +165,7 @@ export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, 
               <button key={e} type="button" title={e} onClick={() => react(e)} aria-label={`Réagir ${e}`}>{e}</button>
             ))}
             <button className="quick-reaction-more" type="button" onClick={() => setAll((v) => !v)} aria-label="Plus de réactions" aria-expanded={all}>＋</button>
-            <button className="quick-reaction-close" type="button" onClick={() => setQuickReactions(false)} aria-label="Fermer les réactions">×</button>
+            <button className="quick-reaction-close" type="button" onClick={() => { setQuickReactions(false); setAll(false); }} aria-label="Fermer les réactions">×</button>
             {all && <div className="quick-reaction-picker"><Suspense fallback={<p className="muted">Chargement…</p>}><EmojiPicker onPick={(e) => { setAll(false); react(e); }} /></Suspense></div>}
           </div>
         )}
