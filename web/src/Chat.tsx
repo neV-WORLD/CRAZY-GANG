@@ -151,6 +151,11 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
           setActiveCall((c) => c?.callId === data.callId ? null : c);
         }
         else if (type === 'community.updated') setCommunityVersion((v) => v + 1);
+        else if (type === 'community.published' || type === 'community.reminder') {
+          setCommunityVersion((v) => v + 1);
+          const prefs = meRef.current.prefs;
+          if (prefs.notify !== false && !prefs.dnd) notice(data.text || 'Nouvelle activité dans CRAZY GANG.');
+        }
         else if (type === 'room.updated') refresh().catch(fail);
         else if (type === 'permission.updated') { reload(); refresh().catch(fail); }
         else if (type === 'member.typing') { if (data.roomId === current.current) setTyping((t) => ({ ...t, [data.userId]: Date.now() })); }
