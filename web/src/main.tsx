@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, setCsrf, ApiError } from './api';
 import Gate from './Gate';
 import Chat from './Chat';
+import InstallPrompt from './InstallPrompt';
 import type { Me } from './types';
 import './style.css';
 import './apple.css';
@@ -22,8 +23,14 @@ function App() {
     document.documentElement.dataset.theme = me?.prefs.theme || 'holo';
     document.documentElement.classList.toggle('calm', !!me?.prefs.reduceMotion);
   }, [me]);
-  if (me === undefined) return <div className="boot"><img src="/logo.svg" alt="" width="120" height="120" /><p>{waking ? 'Réveil du serveur… jusqu’à une minute.' : 'CRΛZYメGΛNG'}</p></div>;
-  return me ? <Chat me={me} reload={load} onLogout={() => setMe(null)} /> : <Gate onDone={load} />;
+
+  const content = me === undefined
+    ? <div className="boot"><img src="/logo.svg" alt="" width="120" height="120" /><p>{waking ? 'Réveil du serveur… jusqu’à une minute.' : 'CRΛZYメGΛNG'}</p></div>
+    : me
+      ? <Chat me={me} reload={load} onLogout={() => setMe(null)} />
+      : <Gate onDone={load} />;
+
+  return <>{content}<InstallPrompt /></>;
 }
 createRoot(document.getElementById('root')!).render(<App />);
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js');
