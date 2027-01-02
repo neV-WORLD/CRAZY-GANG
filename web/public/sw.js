@@ -1,12 +1,13 @@
 // Cache de l'application, des images visitées du compte actif et des ressources publiques. Jamais les réponses API contenant des messages.
 const CACHE = 'cg-shell-v4';
 const SHELL = ['/', '/manifest.webmanifest', '/logo.svg', '/icons/icon-192.png'];
-let offlineUser = '';
+const offlineUsersByClient = new Map();
 self.addEventListener('message', (e) => {
   const d = e.data || {};
-  if (d.type === 'offline-user' && typeof d.userId === 'string' && /^[0-9a-f-]{36}$/i.test(d.userId)) offlineUser = d.userId;
+  const clientId = e.source && 'id' in e.source ? e.source.id : '';
+  if (d.type === 'offline-user' && clientId && typeof d.userId === 'string' && /^[0-9a-f-]{36}$/i.test(d.userId)) offlineUsersByClient.set(clientId, d.userId);
   if (d.type === 'clear-private-media' && typeof d.userId === 'string') {
-    if (offlineUser === d.userId) offlineUser = '';
+    if (clientId) offlineUsersByClient.delete(clientId);
     e.waitUntil(caches.delete('cg-private-media-' + d.userId));
   }
 });
@@ -37,6 +38,7 @@ self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname === '/ws' || u.pathname === '/healthz') return;
   if (u.pathname.startsWith('/api/files/')) {
+    const offlineUser = offlineUsersByClient.get(e.clientId) || '';
     if (!offlineUser) return;
     const cacheName = 'cg-private-media-' + offlineUser;
     e.respondWith((async () => {
