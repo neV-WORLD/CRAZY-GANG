@@ -744,3 +744,16 @@ button,input,textarea,select{font-family:inherit}
   .admin-symbol-picker{align-items:flex-start}
   .admin-symbol-picker>div{gap:4px}
 }
+
+
+/* Palette Unicode du surnom dans l’identité du profil. */
+.profile-symbol-picker{display:flex;flex-direction:column;align-self:end;gap:6px;min-width:0;padding:8px 9px;border:1px solid rgba(53,224,255,.18);border-radius:9px;background:rgba(53,224,255,.035)}
+.profile-symbol-picker>span{color:#8da3b5;font:600 7px var(--font-mono);letter-spacing:.12em}
+.profile-symbol-picker>div{display:flex;flex-wrap:wrap;gap:4px}
+.profile-symbol-picker button{display:grid;place-items:center;min-width:28px;min-height:28px;padding:3px 6px;border:1px solid rgba(125,148,173,.2);border-radius:7px;background:rgba(255,255,255,.035);color:#e5edf6;font:600 13px var(--font-sans)}
+.profile-symbol-picker button:hover,.profile-symbol-picker button:focus-visible{border-color:var(--accent);background:var(--glow);color:var(--accent)}
+.profile-nickname-hint{grid-column:1/-1;margin:-6px 0 0;color:#8293a5;font-size:8px;line-height:1.45}
+@media(max-width:620px){
+  .profile-symbol-picker{align-self:stretch}
+  .profile-symbol-picker button{min-width:29px;min-height:30px}
+}
