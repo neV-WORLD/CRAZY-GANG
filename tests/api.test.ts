@@ -459,4 +459,39 @@ describe('expérience communautaire', () => {
     const community = await alice.req('/api/community');
     expect(community.body.posts.some((p: any) => p.id === proposal.body.id)).toBe(true);
   });
+
+  it('fonds, flux RSS et notifications respectent les permissions et valeurs par défaut', async () => {
+    const prefs = await s.db.query("SELECT prefs->>'notify' AS notify FROM users WHERE id=$1", [alice.id]);
+    expect(prefs.rows[0]?.notify).toBe('true');
+
+    expect((await alice.req('/api/uploads', 'POST', { filename: 'fond.png', size: PNG.length, purpose: 'background' })).status).toBe(403);
+    expect((await alice.req('/api/admin/appearance/global', 'PATCH', { attachmentId: null })).status).toBe(403);
+    expect((await alice.req(`/api/admin/appearance/rooms/${general}`, 'PATCH', { attachmentId: null })).status).toBe(403);
+    expect((await alice.req('/api/admin/news-sources')).status).toBe(403);
+    expect((await alice.req('/api/admin/news-sources/ign', 'PATCH', { enabled: false })).status).toBe(403);
+
+    const image = await sendFile(owner, 'fond-admin.png', PNG, general, { purpose: 'background' });
+    expect(image.status).toBe(200);
+    const attachmentId = image.body.id;
+    expect((await owner.req('/api/admin/appearance/global', 'PATCH', { attachmentId, position: 'center', size: 'cover' })).status).toBe(200);
+    expect((await owner.req(`/api/admin/appearance/rooms/${general}`, 'PATCH', { attachmentId, position: 'top', size: 'contain' })).status).toBe(200);
+
+    const global = await s.db.query('SELECT global_background_attachment_id FROM app_appearance WHERE singleton=true');
+    expect(global.rows[0].global_background_attachment_id).toBe(attachmentId);
+    const room = await s.db.query('SELECT background_attachment_id FROM room_appearance WHERE room_id=$1', [general]);
+    expect(room.rows[0].background_attachment_id).toBe(attachmentId);
+
+    const sources = await owner.req('/api/admin/news-sources');
+    expect(sources.status).toBe(200);
+    expect(sources.body.some((source: any) => source.id === 'ign')).toBe(true);
+    expect(sources.body.every((source: any) => !('feed_url' in source))).toBe(true);
+    expect((await owner.req('/api/admin/news-sources/ign', 'PATCH', { enabled: false })).status).toBe(200);
+    expect((await owner.req('/api/admin/news-sources/ign', 'PATCH', { enabled: true })).status).toBe(200);
+    const community = await alice.req('/api/community');
+    expect(community.body.sources.some((source: any) => source.id === 'ign')).toBe(true);
+    expect(community.body.sources.every((source: any) => !('feed_url' in source))).toBe(true);
+
+    await owner.req('/api/admin/appearance/global', 'PATCH', { attachmentId: null });
+    await owner.req(`/api/admin/appearance/rooms/${general}`, 'PATCH', { attachmentId: null });
+  });
 });
