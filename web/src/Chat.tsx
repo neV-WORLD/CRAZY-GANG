@@ -170,7 +170,9 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         else if (type === 'community.published' || type === 'community.reminder') {
           setCommunityVersion((v) => v + 1);
           const prefs = meRef.current.prefs;
-          if (prefs.notify !== false && !prefs.dnd) notice(data.text || 'Nouvelle activité dans CRAZY GANG.');
+          const targetRoom = data.roomId ? bootRef.current?.rooms.find((r) => r.id === data.roomId) : undefined;
+          const muted = targetRoom?.level === 'none';
+          if (prefs.notify !== false && !prefs.dnd && !muted) notice(data.text || 'Nouvelle activité dans CRAZY GANG.');
         }
         else if (type === 'room.updated') refresh().catch(fail);
         else if (type === 'permission.updated') { reload(); refresh().catch(fail); }
