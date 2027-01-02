@@ -38,6 +38,14 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     need(me, permission);
     return me;
   };
+  const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
+  const generalRoom = async () => (await db.query(`SELECT id FROM rooms WHERE kind='general' LIMIT 1`)).rows[0]?.id as string | undefined;
+  const announcePublished = async (post: { id: string; kind: string; title: string; roomId?: string | null }) => {
+    const roomId = post.roomId || await generalRoom();
+    const text = post.kind === 'event' ? `Nouvel événement : ${post.title}` : `Nouvelle annonce : ${post.title}`;
+    if (roomId) await hub.push(roomId, SYSTEM_ACTOR_ID, text);
+    hub.broadcast('community.published', { id: post.id, kind: post.kind, text });
+  };
 
   // A request is deliberately not an account: approval still requires a single-use invitation.
   app.post('/api/access-requests', async (req) => {
@@ -233,7 +241,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
        RETURNING id,kind,title,body,room_id AS "roomId",starts_at AS "startsAt",location,publish_at AS "publishAt",published_at AS "publishedAt"`,
       [b.kind, b.title, b.body, b.roomId ?? null, b.imageId ?? null, b.startsAt ?? null, b.location, publishAt, me.id])).rows[0];
     await audit(me.id, `community.${b.kind}.create`, created.id);
-    if (created.publishedAt) hub.broadcast('community.updated', {});
+    if (created.publishedAt) { await announcePublished({ id: created.id, kind: created.kind, title: created.title, roomId: created.roomId }); hub.broadcast('community.updated', {}); }
     return created;
   });
 
@@ -404,24 +412,50 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
 
   let refreshTimer: ReturnType<typeof setInterval> | undefined;
   let publishTimer: ReturnType<typeof setInterval> | undefined;
+  let reminderTimer: ReturnType<typeof setInterval> | undefined;
   const publishDue = async () => {
     const due = await db.query(
       `UPDATE community_posts SET published_at=now(),updated_at=now()
         WHERE published_at IS NULL AND approval_status='approved' AND publish_at<=now() AND cancelled_at IS NULL
-        RETURNING id,kind`,
+        RETURNING id,kind,title,room_id AS "roomId"`,
     );
-    if (due.rowCount) hub.broadcast('community.updated', { posts: due.rows });
+    if (due.rowCount) {
+      await Promise.allSettled(due.rows.map((post) => announcePublished(post)));
+      hub.broadcast('community.updated', { posts: due.rows });
+    }
+  };
+  const sendEventReminders = async () => {
+    const due = await db.query(
+      `UPDATE community_posts SET reminder_sent_at=now(),updated_at=now()
+        WHERE kind='event' AND published_at IS NOT NULL AND approval_status='approved'
+          AND cancelled_at IS NULL AND reminder_sent_at IS NULL
+          AND starts_at>now() AND starts_at<=now()+interval '30 minutes'
+        RETURNING id,title,starts_at AS "startsAt",room_id AS "roomId"`,
+    );
+    for (const event of due.rows) {
+      const text = `Rappel : « ${event.title} » commence dans moins de 30 minutes.`;
+      const roomId = event.roomId || await generalRoom();
+      if (roomId) await hub.push(roomId, SYSTEM_ACTOR_ID, text);
+      hub.broadcast('community.reminder', { id: event.id, text, startsAt: event.startsAt });
+    }
   };
   if (process.env.NODE_ENV !== 'test') {
-    const initial = setTimeout(() => { void refreshNews().catch(() => {}); void publishDue().catch(() => {}); }, 4000);
+    const initial = setTimeout(() => {
+      void refreshNews().catch(() => {});
+      void publishDue().catch(() => {});
+      void sendEventReminders().catch(() => {});
+    }, 4000);
     initial.unref?.();
     refreshTimer = setInterval(() => { void refreshNews().catch(() => {}); }, 15 * 60_000);
     publishTimer = setInterval(() => { void publishDue().catch(() => {}); }, 15_000);
+    reminderTimer = setInterval(() => { void sendEventReminders().catch(() => {}); }, 60_000);
     refreshTimer.unref?.();
     publishTimer.unref?.();
+    reminderTimer.unref?.();
   }
   app.addHook('onClose', async () => {
     if (refreshTimer) clearInterval(refreshTimer);
     if (publishTimer) clearInterval(publishTimer);
+    if (reminderTimer) clearInterval(reminderTimer);
   });
 }
