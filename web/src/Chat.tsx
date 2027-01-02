@@ -22,6 +22,9 @@ const merge = (list: Message[], m: Message) => {
 type Section = 'home' | 'messages' | 'explore' | 'activity';
 const NAV: [Section, string, string][] = [['home', '🏠', 'Accueil'], ['messages', '💬', 'Messages'], ['explore', '🧭', 'Explorer'], ['activity', '🔔', 'Activités']];
 const narrow = () => matchMedia('(max-width:760px)').matches;
+type ReactionCelebrationData = {
+  key: string; roomId: string; messageId: string; seq: number; actorId: string; emoji: string; preview: string;
+};
 
 export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => void; onLogout: () => void }) {
   const [boot, setBoot] = useState<Boot>();
@@ -46,6 +49,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const [view, setView] = useState<'' | 'settings' | 'admin' | 'search' | 'pinned' | 'install' | 'details'>('');
   const [reply, setReply] = useState<Message | null>(null);
   const [toast, setToast] = useState('');
+  const [reactionCelebration, setReactionCelebration] = useState<ReactionCelebrationData | null>(null);
   const [incomingCall, setIncomingCall] = useState<CallInvite | null>(null);
   const [activeCall, setActiveCall] = useState<LiveCall | null>(null);
   const activeCallRef = useRef<LiveCall | null>(null);
@@ -142,7 +146,14 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         else if (type === 'room.updated') refresh().catch(fail);
         else if (type === 'permission.updated') { reload(); refresh().catch(fail); }
         else if (type === 'member.typing') { if (data.roomId === current.current) setTyping((t) => ({ ...t, [data.userId]: Date.now() })); }
-        else if (type === 'message.receipts') {
+        else if (type === 'reaction.added') {
+          if (here) setMessages((l) => (l.some((x) => x.id === data.id) ? merge(l, data) : l));
+          if (data.actorId && data.reactionEmoji) setReactionCelebration({
+            key: `${data.id}:${data.actorId}:${data.reactionEmoji}:${Date.now()}`,
+            roomId: data.room_id, messageId: data.id, seq: data.seq,
+            actorId: data.actorId, emoji: data.reactionEmoji, preview: (data.body || '').slice(0, 96),
+          });
+        } else if (type === 'message.receipts') {
           if (data.roomId === current.current) setMessages((l) => l.map((m) => { const r = data.items.find((x: any) => x.id === m.id); return r ? merge([m], { ...m, receipts: r })[0] : m; }));
         } else if (type === 'notification.changed') void loadActivity();
         else if (type === 'notification.new') { void loadActivity(); if (data.kind === 'reaction') play('activity', meRef.current.prefs); }
@@ -316,6 +327,12 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         </main>
       </>}
       {toast && <div className="toast" role="alert">{toast}</div>}
+      {reactionCelebration && boot && (
+        <ReactionCelebration key={reactionCelebration.key} event={reactionCelebration} meId={me.id}
+          actorName={boot.members.find((m) => m.id === reactionCelebration.actorId)?.nickname || 'Un membre'}
+          onClose={() => setReactionCelebration(null)}
+          onOpen={() => { const event = reactionCelebration; setReactionCelebration(null); open(event.roomId, event.seq); }} />
+      )}
       {incomingCall && !activeCall && <div className="cg-incoming-backdrop">
         <section className="panel cg-incoming" role="dialog" aria-modal="true" aria-label="Appel entrant">
           <h2>Appel {incomingCall.kind === 'video' ? 'vidéo' : 'audio'} entrant</h2>
@@ -352,5 +369,31 @@ function Finder({ roomId, pinned, name, onClose, onOpen }: { roomId: string; pin
       {list.map((m) => <button key={m.id} className="card" onClick={() => onOpen(m.seq)}><span className="grow"><b>{name(m.user_id)}</b> <small>{new Date(m.created_at).toLocaleString('fr')}</small><span className="preview">{m.body || '📎'}</span></span></button>)}
       {!list.length && <p className="muted">Aucun résultat.</p>}
     </Modal>
+  );
+}
+
+function ReactionCelebration({ event, meId, actorName, onClose, onOpen }: {
+  event: ReactionCelebrationData; meId: string; actorName: string; onClose: () => void; onOpen: () => void;
+}) {
+  const mine = event.actorId === meId;
+  useEffect(() => {
+    const timer = window.setTimeout(onClose, 2800);
+    return () => window.clearTimeout(timer);
+  }, [event.key, onClose]);
+  return (
+    <div className="reaction-celebration" role="status" aria-live="assertive" aria-label="Réaction en plein écran">
+      <div className="reaction-celebration-particles" aria-hidden="true">
+        <i>{event.emoji}</i><i>{event.emoji}</i><i>{event.emoji}</i><i>{event.emoji}</i><i>{event.emoji}</i><i>{event.emoji}</i>
+      </div>
+      <section className="reaction-celebration-card">
+        <button type="button" className="reaction-celebration-close" onClick={onClose} aria-label="Fermer la réaction">×</button>
+        <span className="reaction-celebration-kicker">{mine ? 'TU AS RÉAGI' : actorName.toLocaleUpperCase('fr') + ' A RÉAGI'}</span>
+        <div className="reaction-celebration-symbol" aria-label={event.emoji}>{event.emoji}</div>
+        <h2>{mine ? 'C’est toi !' : 'Une réaction dans le gang'}</h2>
+        <p>{mine ? 'Ta réaction vient d’être envoyée.' : actorName + ' a réagi à un message.'}</p>
+        {event.preview && <blockquote>{event.preview}</blockquote>}
+        <button type="button" className="reaction-celebration-open" onClick={onOpen}>Voir la conversation <span>↗</span></button>
+      </section>
+    </div>
   );
 }
