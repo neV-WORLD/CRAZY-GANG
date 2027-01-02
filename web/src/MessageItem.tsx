@@ -9,14 +9,15 @@ const EmojiPicker = lazy(() => import('./EmojiPicker'));
 
 function escapeMention(value: string) {
   const special = new Set(['\\', '.', '^', '$', '*', '+', '?', '(', ')', '[', ']', '{', '}', '|']);
+  return Array.from(value).map((character) => special.has(character) ? String.fromCharCode(92) + character : character).join('');
 }
 function rich(text: string, nick: string, members: Member[]): ReactNode[] {
   const names = [...new Set(members.map((m) => m.nickname))].sort((a, b) => b.length - a.length);
   const source = names.map(escapeMention).join('|');
-  const mention = source ? new RegExp('(^|[\\\\s([{])@(' + source + ')(?=$|[^\\\\p{L}\\\\p{N}_])', 'giu') : null;
-  const parts = text.split(/(https?:\\/\\/[^\\s<]+)/giu);
+  const mention = source ? new RegExp('(^|[\\s([{])@(' + source + ')(?=$|[^\\p{L}\\p{N}_])', 'giu') : null;
+  const parts = text.split(/(https?:\/\/[^\s<]+)/giu);
   return parts.flatMap((part, partIndex) => {
-    if (/^https?:\\/\\//i.test(part)) return [<a key={'url-' + partIndex} href={part} target="_blank" rel="noopener noreferrer">{part}</a>];
+    if (/^https?:\/\//i.test(part)) return [<a key={'url-' + partIndex} href={part} target="_blank" rel="noopener noreferrer">{part}</a>];
     if (!mention) return [part];
     const nodes: ReactNode[] = [];
     mention.lastIndex = 0;
