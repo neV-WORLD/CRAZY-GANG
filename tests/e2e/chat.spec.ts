@@ -67,8 +67,11 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await expect(b.getByRole('heading', { name: 'Salut Kira' })).toBeVisible();
   await expect(b.getByRole('heading', { name: 'Portails du Gang' })).toBeVisible();
   await expect(b.getByRole('heading', { name: 'Cercle connecté' })).toBeVisible();
-  await expect(b.getByRole('button', { name: 'Écrire à Boss' })).toBeVisible();
-  await b.getByRole('button', { name: 'Écrire à Boss' }).click();
+  await expect(b.getByRole('button', { name: 'Consulter le profil de Boss' })).toBeVisible();
+  await b.getByRole('button', { name: 'Consulter le profil de Boss' }).click();
+  await expect(b.getByRole('dialog', { name: 'Profil du membre' })).toBeVisible();
+  await expect(b.getByRole('heading', { name: 'Boss' })).toBeVisible();
+  await b.getByRole('button', { name: 'Envoyer un message' }).click();
   await expect(b.getByRole('heading', { name: 'Boss' })).toBeVisible();
   await back(b);
   await nav(b, 'Accueil');
