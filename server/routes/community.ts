@@ -214,10 +214,12 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
           published_at=CASE WHEN $3::boolean AND publish_at<=now() THEN now() ELSE NULL END,
           updated_at=now()
         WHERE id=$1 AND kind='event' AND approval_status='pending' AND cancelled_at IS NULL
-        RETURNING id`,
+        RETURNING id,kind,title,room_id AS "roomId",published_at AS "publishedAt"`,
       [proposalId, approved ? 'approved' : 'rejected', approved]);
-    if (!updated.rowCount) fail(404, 'Proposition introuvable ou déjà traitée.');
+    const proposal = updated.rows[0];
+    if (!proposal) fail(404, 'Proposition introuvable ou déjà traitée.');
     await audit(me.id, approved ? 'community.event.approve' : 'community.event.reject', proposalId);
+    if (proposal.publishedAt) await announcePublished(proposal);
     hub.broadcast('community.updated', {});
     return { ok: true };
   });
@@ -319,7 +321,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
               (SELECT status FROM event_rsvps r WHERE r.post_id=p.id AND r.user_id=$1) AS "myRsvp"
          FROM community_posts p LEFT JOIN users u ON u.id=p.created_by
         WHERE p.published_at IS NOT NULL AND p.approval_status='approved' AND p.cancelled_at IS NULL
-        ORDER BY CASE WHEN p.kind='event' THEN 0 ELSE 1 END, p.starts_at ASC NULLS LAST, p.published_at DESC
+        ORDER BY (p.pinned_at IS NOT NULL) DESC, CASE WHEN p.kind='event' THEN 0 ELSE 1 END, p.starts_at ASC NULLS LAST, p.published_at DESC
         LIMIT 100`, [me.id])).rows;
     const news = (await db.query(
       `SELECT n.id,n.title,n.summary,n.url,n.category,n.published_at AS "publishedAt",
