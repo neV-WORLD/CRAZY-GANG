@@ -196,7 +196,18 @@ export const safeSet = (k: string, v: string) => { try { v ? localStorage.setIte
 export async function readOfflineQueue<T>(userId: string): Promise<T[]> {
   if (safeGet('cg-offline-user') !== userId) return [];
   const value = await readOffline('/offline-queue');
-  return Array.isArray(value) ? value as T[] : [];
+  if (Array.isArray(value)) return value as T[];
+  // Migration unique de l’ancienne file locale non chiffrée, sans perdre les messages en attente.
+  const legacyKey = `cg-queue:${userId}`;
+  try {
+    const legacy = JSON.parse(safeGet(legacyKey) || '[]');
+    if (Array.isArray(legacy) && legacy.length) {
+      await writeOfflineQueue(userId, legacy as T[]);
+      safeSet(legacyKey, '');
+      return legacy as T[];
+    }
+  } catch { safeSet(legacyKey, ''); }
+  return [];
 }
 export async function writeOfflineQueue<T>(userId: string, value: T[]): Promise<void> {
   if (safeGet('cg-offline-user') !== userId) return;
