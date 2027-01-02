@@ -51,7 +51,12 @@ figure{margin:6px 0}figure img,figure video{max-width:100%;max-height:320px;bord
 .actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}.actions>div{width:100%;display:flex;flex-wrap:wrap;gap:4px}.actions button{font-size:13px;padding:4px 9px;min-height:34px}
 .avatar{position:relative;display:inline-grid;place-items:center;border-radius:50%;flex:none;font-weight:700;color:#fff}.avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}
 .face{position:absolute;right:-6px;bottom:-5px;font-size:16px}.dot{position:absolute;right:-1px;top:-1px;width:10px;height:10px;border-radius:50%;background:#3ddc84;border:2px solid var(--bg)}
-.typing{height:18px;padding:0 14px;font-size:12px;color:var(--accent)}
+.typing{height:30px;display:flex;align-items:center;padding:0 14px;font-size:12px;color:var(--accent)}
+.typing-indicator{display:inline-flex;align-items:center;gap:9px;min-height:25px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:var(--glow);box-shadow:0 0 14px var(--glow)}
+.typing-indicator .dots{display:inline-flex;align-items:center;gap:4px}
+.typing-indicator .dots i{width:5px;height:5px;margin:0;border-radius:50%;background:currentColor;animation:typing-bounce .9s ease-in-out infinite}
+.typing-indicator .dots i:nth-child(2){animation-delay:.15s}
+.typing-indicator .dots i:nth-child(3){animation-delay:.3s}
 .composer{border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--panel)}
 .composer form{display:flex;gap:6px;align-items:flex-end}.composer form>button{padding:8px 10px;flex:none}.composer textarea{resize:none;max-height:130px;field-sizing:content}
 .rec{animation:pulse 1s infinite}
@@ -88,7 +93,13 @@ figure{margin:6px 0}figure img,figure video{max-width:100%;max-height:320px;bord
 .faces{display:flex;flex-wrap:wrap;gap:12px}.faces>span{display:grid;justify-items:center;gap:3px;max-width:70px}.faces small{overflow:hidden;max-width:70px;text-overflow:ellipsis;white-space:nowrap}
 .empty{color:var(--muted);font-size:13px;text-align:center;padding:12px;border:1px dashed var(--line);border-radius:12px;margin:0}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px}.gallery button{padding:0;aspect-ratio:1;overflow:hidden}.gallery img{width:100%;height:100%;object-fit:cover}.gallery .card{grid-column:1/-1}
-.status{background:none;border:0;min-height:0;padding:0;font-size:12px;color:var(--muted)}.status span{display:inline-block;animation:tick .35s ease-out}.status.read{color:var(--accent)}
+.status{display:inline-flex;align-items:center;gap:4px;background:none;border:0;min-height:0;padding:0;font-size:12px;color:var(--muted)}
+.status-checks{display:inline-flex;align-items:center;letter-spacing:-.18em;animation:tick .35s ease-out}
+.status-checks i{font-style:normal;line-height:1}
+.status-checks i+i{margin-left:-1px}
+.status-label{display:inline-block;animation:tick .35s ease-out}
+.status.read{color:var(--accent)}
+.status.read .status-checks{filter:drop-shadow(0 0 3px var(--accent))}
 .msg{animation:none}.msg.fresh{animation:in .25s ease-out}.msg.focused .bubble{animation:flash 1.8s ease-out;border-color:var(--accent)}
 .dots i{display:inline-block;width:4px;height:4px;margin-left:3px;border-radius:50%;background:currentColor;animation:bounce 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 .skeleton{display:grid;gap:10px}.skeleton i{height:46px;width:60%;border-radius:14px;background:var(--panel);animation:pulse 1.2s infinite}.skeleton i:nth-child(2){justify-self:end;width:45%}
@@ -102,7 +113,7 @@ input[type=range]{padding:0}input[type=time]{width:auto!important;flex:none!impo
  .chat{display:none}.talking .chat{display:flex}.talking .list,.talking .rail{display:none}.talking{grid-template-rows:minmax(0,1fr)}
  .back,.mobile-only{display:inline-block}
 }
-@keyframes tick{from{opacity:0;transform:translateX(-4px) scale(.8)}}@keyframes bounce{50%{transform:translateY(-4px)}}@keyframes flash{0%,35%{box-shadow:0 0 0 4px var(--accent)}}@keyframes in{from{opacity:0;transform:translateY(8px)}}@keyframes pop{from{transform:scale(.5)}}@keyframes pulse{50%{opacity:.45}}@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes tick{from{opacity:0;transform:translateX(-4px) scale(.8)}}@keyframes bounce{50%{transform:translateY(-4px)}}@keyframes typing-bounce{0%,60%,100%{transform:translateY(0);opacity:.55}30%{transform:translateY(-4px);opacity:1}}@keyframes flash{0%,35%{box-shadow:0 0 0 4px var(--accent)}}@keyframes in{from{opacity:0;transform:translateY(8px)}}@keyframes pop{from{transform:scale(.5)}}@keyframes pulse{50%{opacity:.45}}@keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .calm *{animation:none!important;transition:none!important}
 
