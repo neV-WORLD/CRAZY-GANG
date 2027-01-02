@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS community_posts(
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   cancelled_at timestamptz,
+  pinned_at timestamptz,
   CHECK(kind <> 'event' OR starts_at IS NOT NULL),
   CHECK(length(location) <= 160)
 );
@@ -89,13 +90,13 @@ CREATE TABLE IF NOT EXISTS news_sources(
   last_error_at timestamptz
 );
 INSERT INTO news_sources(id,name,category,feed_url,allowed_host) VALUES
- ('ign','IGN','Gaming','https://www.ign.com/rss/v2/articles/feed','www.ign.com'),
- ('pcgamer','PC Gamer','Gaming','https://www.pcgamer.com/feeds.xml','www.pcgamer.com'),
- ('ann','Anime News Network','Manga & anime','https://www.animenewsnetwork.com/news/rss.xml?ann-edition=us','www.animenewsnetwork.com'),
- ('espn','ESPN','Sport','https://www.espn.com/espn/rss/news','www.espn.com'),
- ('theverge','The Verge','Technologie','https://www.theverge.com/rss/index.xml','www.theverge.com'),
+ ('ign','IGN','Gaming','https://www.ign.com/rss/v2/articles/feed','ign.com'),
+ ('pcgamer','PC Gamer','Gaming','https://www.pcgamer.com/feeds.xml','pcgamer.com'),
+ ('ann','Anime News Network','Manga & anime','https://www.animenewsnetwork.com/newsfeed/rss.xml','animenewsnetwork.com'),
+ ('bbcsport','BBC Sport','Sport','https://feeds.bbci.co.uk/sport/rss.xml','bbci.co.uk'),
+ ('theverge','The Verge','Technologie','https://www.theverge.com/rss/index.xml','theverge.com'),
  ('variety','Variety','Cinéma & séries','https://variety.com/feed/','variety.com'),
- ('france24','France 24','Actualités générales','https://www.france24.com/fr/rss','www.france24.com')
+ ('france24','France 24','Actualités générales','https://www.france24.com/fr/rss','france24.com')
 ON CONFLICT(id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS news_items(
