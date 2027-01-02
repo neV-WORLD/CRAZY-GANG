@@ -1,3 +1,4 @@
+import { Mic, MicOff, PhoneOff, Video, VideoOff, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { LiveCall } from './calls';
 
@@ -145,16 +146,16 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
       <section className="cg-call panel" role="dialog" aria-modal="true" aria-label="Appel CRAZY GANG">
         <header>
           <div><h2>{call.kind === 'video' ? 'Appel vidéo' : 'Appel audio'}</h2><small>{status} · {participants} participant{participants > 1 ? 's' : ''}</small></div>
-          <button onClick={() => void hangup()} aria-label="Terminer l’appel">✕</button>
+          <button onClick={() => void hangup()} aria-label="Terminer l’appel"><X /></button>
         </header>
         {error && <p className="error">{error}</p>}
         <div className="cg-call-media" ref={media}>
           {!error && status !== 'Connecté' && <p className="muted">Connexion sécurisée…</p>}
         </div>
         <footer>
-          <button onClick={() => void toggleMic()}>{muted ? 'Activer le micro' : 'Couper le micro'}</button>
-          {call.kind === 'video' && <button onClick={() => void toggleCamera()}>{camera ? 'Désactiver la caméra' : 'Activer la caméra'}</button>}
-          <button className="danger" onClick={() => void hangup()}>Raccrocher</button>
+          <button onClick={() => void toggleMic()}>{muted ? <MicOff /> : <Mic />} {muted ? 'Activer le micro' : 'Couper le micro'}</button>
+          {call.kind === 'video' && <button onClick={() => void toggleCamera()}>{camera ? <Video /> : <VideoOff />} {camera ? 'Désactiver la caméra' : 'Activer la caméra'}</button>}
+          <button className="danger" onClick={() => void hangup()}><PhoneOff /> Raccrocher</button>
         </footer>
       </section>
     </div>

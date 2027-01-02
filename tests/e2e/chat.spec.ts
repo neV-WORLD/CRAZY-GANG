@@ -26,7 +26,7 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   const a = boss.p, b = friend.p;
 
   await a.goto('/');
-  await expect.poll(async () => a.locator('body').evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Space Grotesk');
+  await expect.poll(async () => a.locator('body').evaluate((el) => getComputedStyle(el).fontFamily)).toContain('-apple-system');
   await expect(a.getByRole('heading', { name: 'Créer le propriétaire' })).toBeVisible();
   await a.screenshot({ path: `${SHOTS}/1-acces.png` });
   await a.getByLabel('Code de création').fill(SETUP);
@@ -141,13 +141,17 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   const quickBar = a.locator('article', { hasText: 'Enfin !' }).getByRole('group', { name: 'Réactions rapides' });
   await expect(quickBar).toBeVisible();
   await quickBar.getByRole('button', { name: 'Réagir 😂' }).click();
-  await expect(a.locator('.reaction-celebration')).toContainText('C’est toi !');
   await expect(a.locator('.reaction-celebration')).toContainText('TU AS RÉAGI');
+  await expect(a.locator('.reaction-celebration')).toContainText('😂');
+  await expect(a.locator('.reaction-celebration-particles i')).toHaveCount(24);
+  await expect(a.locator('.reaction-celebration')).toHaveCSS('pointer-events', 'none');
+  await expect(a.locator('.reaction-celebration-card')).toHaveCount(0);
+  await expect(a.locator('.chat')).toBeVisible();
   await expect(b.locator('.reaction-celebration')).toContainText('BOSS A RÉAGI');
-  await expect(b.locator('.reaction-celebration')).toContainText('Boss a réagi à un message.');
-  await expect(b.locator('article', { hasText: 'Enfin !' }).getByRole('button', { name: 'Ajouter 😂' })).toBeVisible();
-  await a.locator('.reaction-celebration').getByRole('button', { name: 'Fermer la réaction' }).click();
-  await b.locator('.reaction-celebration').getByRole('button', { name: 'Fermer la réaction' }).click();
+  await expect(b.locator('.reaction-celebration')).toContainText('😂');
+  await expect(b.locator('.reaction-celebration-particles i')).toHaveCount(24);
+  await expect(b.locator('.reaction-celebration')).toHaveCSS('pointer-events', 'none');
+  await expect(b.locator('.reaction-celebration-card')).toHaveCount(0);
 
   await b.getByRole('button', { name: 'Emojis et stickers' }).click();
   // Sélecteur complet : recherche en français, drapeau, insertion dans le message.

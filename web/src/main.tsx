@@ -5,6 +5,7 @@ import Gate from './Gate';
 import Chat from './Chat';
 import type { Me } from './types';
 import './style.css';
+import './apple.css';
 
 function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);

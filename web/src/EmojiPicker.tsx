@@ -1,3 +1,4 @@
+import { Clock3 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import data from 'emojibase-data/fr/compact.json';
 import { safeGet, safeSet } from './api';
@@ -44,7 +45,7 @@ export default function EmojiPicker({ onPick }: { onPick: (emoji: string) => voi
         </select>
       </div>
       {!q && <div className="cats">
-        <button type="button" className={cat === -1 ? 'on' : ''} onClick={() => setCat(-1)} aria-label="Récents">🕘</button>
+        <button type="button" className={cat === -1 ? 'on' : ''} onClick={() => setCat(-1)} aria-label="Récents"><Clock3 /></button>
         {CATEGORIES.map(([g, icon, name]) => <button type="button" key={g} className={cat === g ? 'on' : ''} onClick={() => setCat(g)} aria-label={name} title={name}>{icon}</button>)}
       </div>}
       <div className="grid">

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bell, ChevronLeft, Clock3, Compass, Download, House, Info, MessageCircle, Phone, Search, Shield, UserRound, Video } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api, ApiError, safeGet, safeSet } from './api';
 import { Avatar, InstallGuide, Modal } from './ui';
 import MessageItem from './MessageItem';
@@ -20,7 +21,7 @@ const merge = (list: Message[], m: Message) => {
   return list.map((x) => (x.id === m.id ? { ...m, receipts } : x));
 };
 type Section = 'home' | 'messages' | 'explore' | 'activity';
-const NAV: [Section, string, string][] = [['home', '🏠', 'Accueil'], ['messages', '💬', 'Messages'], ['explore', '🧭', 'Explorer'], ['activity', '🔔', 'Activités']];
+const NAV: [Section, typeof House, string][] = [['home', House, 'Accueil'], ['messages', MessageCircle, 'Messages'], ['explore', Compass, 'Explorer'], ['activity', Bell, 'Activités']];
 const narrow = () => matchMedia('(max-width:760px)').matches;
 type ReactionCelebrationData = {
   key: string; roomId: string; messageId: string; seq: number; actorId: string; emoji: string; preview: string;
@@ -264,10 +265,10 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
     <div className={'app' + (section === 'messages' && conversation ? ' talking' : '')}>
       <nav className="rail" aria-label="Navigation principale">
         <img className="logo" src="/logo.svg" alt={boot.groupName} width="42" height="42" />
-        {NAV.map(([k, icon, label]) => <button key={k} className={section === k ? 'on' : ''} aria-current={section === k ? 'page' : undefined} onClick={() => go(k)}><span aria-hidden="true">{icon}</span><small>{label}</small>{badge(k)}</button>)}
-        <button className="push" onClick={() => setView('settings')}><span aria-hidden="true">👤</span><small>Profil</small></button>
-        {me.role !== 'member' && <button className="extra" onClick={() => setView('admin')}><span aria-hidden="true">🛡️</span><small>Admin</small></button>}
-        <button className="extra" onClick={() => setView('install')}><span aria-hidden="true">📲</span><small>Installer</small></button>
+        {NAV.map(([k, Icon, label]) => <button key={k} className={section === k ? 'on' : ''} aria-current={section === k ? 'page' : undefined} onClick={() => go(k)}><span className="ico" aria-hidden="true"><Icon /></span><small>{label}</small>{badge(k)}</button>)}
+        <button className="push" onClick={() => setView('settings')}><span className="ico" aria-hidden="true"><UserRound /></span><small>Profil</small></button>
+        {me.role !== 'member' && <button className="extra" onClick={() => setView('admin')}><span className="ico" aria-hidden="true"><Shield /></span><small>Admin</small></button>}
+        <button className="extra" onClick={() => setView('install')}><span className="ico" aria-hidden="true"><Download /></span><small>Installer</small></button>
       </nav>
       {!connected && section !== 'messages' && <div className="offline top" role="status">{navigator.onLine ? 'Reconnexion au serveur…' : 'Hors ligne'}</div>}
       {section === 'home' && <Home me={me} boot={boot} online={online} activity={activity || []} title={title} open={open} go={go} invite={() => setView('admin')} dm={dm} />}
@@ -275,7 +276,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
       {section === 'explore' && <Explore me={me} boot={boot} online={online} title={title} open={open} dm={dm} />}
       {section === 'messages' && <>
         <aside className="list">
-          <div className="pagehead"><h1>Messages</h1>{(me.role !== 'member') && <button className="mobile-only" onClick={() => setView('admin')} aria-label="Admin">🛡️</button>}</div>
+          <div className="pagehead"><h1>Messages</h1>{(me.role !== 'member') && <button className="mobile-only" onClick={() => setView('admin')} aria-label="Admin"><Shield /></button>}</div>
           <div className="scroll">
             <h3>Salons</h3>{boot.rooms.filter((r) => r.kind !== 'dm').map(roomRow)}
             <h3>Messages privés</h3>{boot.rooms.filter((r) => r.kind === 'dm').map(roomRow)}
@@ -284,12 +285,12 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         </aside>
         <main className="chat">
           <header>
-            <button className="back" onClick={() => setConversation(false)} aria-label="Retour aux conversations">←{unreadTotal > 0 && <i />}</button>
+            <button className="back" onClick={() => setConversation(false)} aria-label="Retour aux conversations"><ChevronLeft />{unreadTotal > 0 && <i />}</button>
             <div className="grow"><h1>{room?.kind !== 'dm' && room?.emoji} {title(room)}</h1><small>{room?.kind === 'dm' ? (online.includes(room.peer || '') ? 'en ligne' : 'hors ligne') : `${boot.members.length} membres · ${online.length} en ligne`}</small></div>
-            <button onClick={() => void startCall('audio')} aria-label="Appel audio" disabled={!connected}>📞</button>
-            <button onClick={() => void startCall('video')} aria-label="Appel vidéo" disabled={!connected}>📹</button>
-            <button onClick={() => setView('search')} aria-label="Rechercher">🔍</button>
-            <button onClick={() => setView('details')} aria-label="Détails de la conversation">ℹ️</button>
+            <button onClick={() => void startCall('audio')} aria-label="Appel audio" disabled={!connected}><Phone /></button>
+            <button onClick={() => void startCall('video')} aria-label="Appel vidéo" disabled={!connected}><Video /></button>
+            <button onClick={() => setView('search')} aria-label="Rechercher"><Search /></button>
+            <button onClick={() => setView('details')} aria-label="Détails de la conversation"><Info /></button>
             {room?.kind === 'dm' && room.peer && (
               <select aria-label="Sourdine ou blocage" value={boot.blocks.find((b) => b.id === room.peer)?.kind || ''}
                 onChange={(e) => api(`/blocks/${room.peer}`, 'PUT', { kind: e.target.value || null }).then(refresh).catch(fail)}>
@@ -311,7 +312,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
           {pending.filter((o) => o.roomId === roomId).map((o) => (
             <div key={o.clientId} className="msg mine pending">
               <div className="bubble"><p>{o.body || (o.sticker ? 'Sticker' : 'Pièce jointe')}</p>
-                {o.error ? <p className="error">{o.error} <button className="link" onClick={() => save(queue.current.filter((x) => x.clientId !== o.clientId))}>Retirer</button></p> : <small>🕓 envoi en attente…</small>}
+                {o.error ? <p className="error">{o.error} <button className="link" onClick={() => save(queue.current.filter((x) => x.clientId !== o.clientId))}>Retirer</button></p> : <small><Clock3 /> envoi en attente…</small>}
               </div>
             </div>
           ))}
@@ -334,7 +335,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         <ReactionCelebration key={reactionCelebration.key} event={reactionCelebration} meId={me.id}
           actorName={boot.members.find((m) => m.id === reactionCelebration.actorId)?.nickname || 'Un membre'}
           onClose={closeReactionCelebration}
-          onOpen={() => { const event = reactionCelebration; setReactionCelebration(null); open(event.roomId, event.seq); }} />
+ />
       )}
       {incomingCall && !activeCall && <div className="cg-incoming-backdrop">
         <section className="panel cg-incoming" role="dialog" aria-modal="true" aria-label="Appel entrant">
@@ -369,34 +370,57 @@ function Finder({ roomId, pinned, name, onClose, onOpen }: { roomId: string; pin
   return (
     <Modal title={pinned ? 'Messages épinglés' : 'Rechercher dans ce salon'} onClose={onClose}>
       {!pinned && <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Au moins 2 caractères" aria-label="Recherche" />}
-      {list.map((m) => <button key={m.id} className="card" onClick={() => onOpen(m.seq)}><span className="grow"><b>{name(m.user_id)}</b> <small>{new Date(m.created_at).toLocaleString('fr')}</small><span className="preview">{m.body || '📎'}</span></span></button>)}
+      {list.map((m) => <button key={m.id} className="card" onClick={() => onOpen(m.seq)}><span className="grow"><b>{name(m.user_id)}</b> <small>{new Date(m.created_at).toLocaleString('fr')}</small><span className="preview">{m.body || 'Pièce jointe'}</span></span></button>)}
       {!list.length && <p className="muted">Aucun résultat.</p>}
     </Modal>
   );
 }
 
-function ReactionCelebration({ event, meId, actorName, onClose, onOpen }: {
-  event: ReactionCelebrationData; meId: string; actorName: string; onClose: () => void; onOpen: () => void;
+function ReactionCelebration({ event, meId, actorName, onClose }: {
+  event: ReactionCelebrationData; meId: string; actorName: string; onClose: () => void;
 }) {
   const mine = event.actorId === meId;
+  const [origin, setOrigin] = useState(() => ({
+    x: typeof window === 'undefined' ? 180 : window.innerWidth / 2,
+    y: typeof window === 'undefined' ? 300 : window.innerHeight / 2,
+  }));
+
   useEffect(() => {
-    const timer = window.setTimeout(onClose, 2800);
+    const message = document.getElementById(`m-${event.messageId}`);
+    const rect = message?.getBoundingClientRect();
+    setOrigin(rect
+      ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+      : { x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    const timer = window.setTimeout(onClose, 2350);
     return () => window.clearTimeout(timer);
-  }, [event.key, onClose]);
+  }, [event.key, event.messageId, onClose]);
+
+  const width = typeof window === 'undefined' ? 390 : window.innerWidth;
+  const height = typeof window === 'undefined' ? 844 : window.innerHeight;
+  const particles = Array.from({ length: 24 }, (_, index) => {
+    const column = index % 6, row = Math.floor(index / 6);
+    const targetX = width * ((column + 0.5) / 6);
+    const targetY = height * ((row + 0.5) / 4);
+    const style = {
+      left: `${origin.x}px`,
+      top: `${origin.y}px`,
+      '--dx': `${targetX - origin.x}px`,
+      '--dy': `${targetY - origin.y}px`,
+      '--delay': `${(index % 6) * 22}ms`,
+      '--size': `${15 + (index % 4) * 3}px`,
+      '--rotation': `${(index % 2 ? 1 : -1) * (12 + (index % 5) * 9)}deg`,
+    } as CSSProperties;
+    return <i key={index} style={style}>{event.emoji}</i>;
+  });
+
   return (
-    <div className="reaction-celebration" role="status" aria-live="assertive" aria-label="Réaction en plein écran">
-      <div className="reaction-celebration-particles" aria-hidden="true">
-        <i>{event.emoji}</i><i>{event.emoji}</i><i>{event.emoji}</i><i>{event.emoji}</i><i>{event.emoji}</i><i>{event.emoji}</i>
+    <div className="reaction-celebration" role="status" aria-live="polite"
+      aria-label={mine ? 'Tu as réagi' : actorName + ' a réagi'}>
+      <div className="reaction-celebration-particles" aria-hidden="true">{particles}</div>
+      <div className="reaction-celebration-attribution">
+        <b>{mine ? 'TU AS RÉAGI' : actorName.toLocaleUpperCase('fr') + ' A RÉAGI'}</b>
+        <span aria-hidden="true">{event.emoji}</span>
       </div>
-      <section className="reaction-celebration-card">
-        <button type="button" className="reaction-celebration-close" onClick={onClose} aria-label="Fermer la réaction">×</button>
-        <span className="reaction-celebration-kicker">{mine ? 'TU AS RÉAGI' : actorName.toLocaleUpperCase('fr') + ' A RÉAGI'}</span>
-        <div className="reaction-celebration-symbol" aria-label={event.emoji}>{event.emoji}</div>
-        <h2>{mine ? 'C’est toi !' : 'Une réaction dans le gang'}</h2>
-        <p>{mine ? 'Ta réaction vient d’être envoyée.' : actorName + ' a réagi à un message.'}</p>
-        {event.preview && <blockquote>{event.preview}</blockquote>}
-        <button type="button" className="reaction-celebration-open" onClick={onOpen}>Voir la conversation <span>↗</span></button>
-      </section>
     </div>
   );
 }

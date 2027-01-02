@@ -1,3 +1,4 @@
+import { Check, Download, Ellipsis, Flag, Info, Pencil, Pin, Plus, Reply, Trash2, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { api } from './api';
@@ -36,7 +37,7 @@ function rich(text: string, nick: string, members: Member[]): ReactNode[] {
 function File({ a, saver }: { a: Attachment; saver: boolean }) {
   const [show, setShow] = useState(!saver);
   const url = `/api/files/${a.id}`;
-  const dl = <a className="dl" href={url + '?download=1'}>⬇️ {a.filename} <small>({size(a.size)})</small></a>;
+  const dl = <a className="dl" href={url + '?download=1'}><Download /> {a.filename} <small>({size(a.size)})</small></a>;
   if (a.category === 'document') return dl;
   if (!show) return <button onClick={() => setShow(true)}>Afficher {a.filename} ({size(a.size)})</button>;
   return (
@@ -58,7 +59,7 @@ function Status({ m, isDm, onInfo }: { m: Message; isDm: boolean; onInfo: () => 
   return (
     <button className={'status ' + state} onClick={onInfo} aria-label={`${text} — infos du message`} title={text}>
       <span className="status-checks" aria-hidden="true" key={state}>
-        <i>✓</i>{state !== 'sent' && <i>✓</i>}
+        <i><Check /></i>{state !== 'sent' && <i><Check /></i>}
       </span>
       <span className="status-label">{label}</span>
     </button>
@@ -166,7 +167,7 @@ export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, 
               <button key={e} type="button" title={e} onClick={() => react(e)} aria-label={`Réagir ${e}`}>{e}</button>
             ))}
             <button className="quick-reaction-more" type="button" onClick={() => setAll((v) => !v)} aria-label="Plus de réactions" aria-expanded={all}>＋</button>
-            <button className="quick-reaction-close" type="button" onClick={() => { setQuickReactions(false); setAll(false); }} aria-label="Fermer les réactions">×</button>
+            <button className="quick-reaction-close" type="button" onClick={() => { setQuickReactions(false); setAll(false); }} aria-label="Fermer les réactions"><X /></button>
             {all && <div className="quick-reaction-picker"><Suspense fallback={<p className="muted">Chargement…</p>}><EmojiPicker onPick={(e) => { setAll(false); react(e); }} /></Suspense></div>}
           </div>
         )}
@@ -195,15 +196,15 @@ export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, 
         </div>}
         <footer>{m.edited_at && !m.deleted_at && <small>modifié</small>}{mine && !m.deleted_at && <Status m={m} isDm={isDm} onInfo={onInfo} />}</footer>
         {menu && !m.deleted_at && (
-          <div className="actions">
-            {can.react && <div>{REACTIONS.map((e) => <button key={e} onClick={() => react(e)} aria-label={`Réagir ${e}`}>{e}</button>)}<button onClick={() => setAll(!all)} aria-label="Tous les emojis" aria-expanded={all}>➕</button></div>}
+          <div className="actions" role="group" aria-label="Menu du message">
+            {can.react && <div>{REACTIONS.map((e) => <button key={e} onClick={() => react(e)} aria-label={`Réagir ${e}`}>{e}</button>)}<button onClick={() => setAll(!all)} aria-label="Tous les emojis" aria-expanded={all}><Plus /></button></div>}
             {can.react && all && <Suspense fallback={<p className="muted">Chargement…</p>}><EmojiPicker onPick={(e) => { setAll(false); react(e); }} /></Suspense>}
-            <button onClick={() => { onReply(); setMenu(false); }}>↩️ Répondre</button>
-            {mine && <button onClick={() => { onInfo(); setMenu(false); }}>ℹ️ Infos</button>}
-            {mine && can.edit_own && m.body && <button onClick={() => { setEdit(m.body); setMenu(false); }}>✏️ Modifier</button>}
-            {(mine ? can.delete_own : can.delete_any) && <button onClick={() => confirm('Supprimer ce message ?') && act(api(`/messages/${m.id}`, 'DELETE'))}>🗑️ Supprimer</button>}
-            {can.pin && <button onClick={() => act(api(`/messages/${m.id}/pin`, 'POST', {}))}>📌 {m.pinned_at ? 'Désépingler' : 'Épingler'}</button>}
-            {!mine && <button onClick={() => { const reason = prompt('Pourquoi signaler ce message ?'); if (reason) act(api(`/messages/${m.id}/report`, 'POST', { reason }), false); }}>🚩 Signaler</button>}
+            <button onClick={() => { onReply(); setMenu(false); }}><Reply /> Répondre</button>
+            {mine && <button onClick={() => { onInfo(); setMenu(false); }}><Info /> Infos</button>}
+            {mine && can.edit_own && m.body && <button onClick={() => { setEdit(m.body); setMenu(false); }}><Pencil /> Modifier</button>}
+            {(mine ? can.delete_own : can.delete_any) && <button onClick={() => confirm('Supprimer ce message ?') && act(api(`/messages/${m.id}`, 'DELETE'))}><Trash2 /> Supprimer</button>}
+            {can.pin && <button onClick={() => act(api(`/messages/${m.id}/pin`, 'POST', {}))}><Pin /> {m.pinned_at ? 'Désépingler' : 'Épingler'}</button>}
+            {!mine && <button onClick={() => { const reason = prompt('Pourquoi signaler ce message ?'); if (reason) act(api(`/messages/${m.id}/report`, 'POST', { reason }), false); }}><Flag /> Signaler</button>}
           </div>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { ArrowUp, Drama, Mic, Paperclip, Reply, Smile, Square, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, safeGet, safeSet, upload, type Uploaded } from './api';
 import { Avatar, expr, size } from './ui';
@@ -124,13 +125,13 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
   const canFiles = me.limits.media && ['send_images', 'send_gif', 'send_video', 'send_audio', 'send_documents'].some((k) => p[k]);
   return (
     <div className="composer">
-      {reply && <div className="replying">↩️ {boot.members.find((m) => m.id === reply.user_id)?.nickname} : {reply.body.slice(0, 80) || '📎'} <button onClick={cancelReply} aria-label="Annuler la réponse">✕</button></div>}
+      {reply && <div className="replying"><Reply /> {boot.members.find((m) => m.id === reply.user_id)?.nickname} : {reply.body.slice(0, 80) || 'Pièce jointe'} <button onClick={cancelReply} aria-label="Annuler la réponse"><X /></button></div>}
       {jobs.map((j) => (
         <div key={j.key} className="job">
           {j.preview && <img src={j.preview} alt="" />}
           <span className="grow">{j.name} · {size(j.size)}<progress value={j.progress} max={1} />{j.error && <span className="error">{j.error}</span>}</span>
           {j.error && <button onClick={() => run(j)}>Reprendre</button>}
-          <button onClick={() => remove(j)} aria-label={`Retirer ${j.name}`}>✕</button>
+          <button onClick={() => remove(j)} aria-label={`Retirer ${j.name}`}><X /></button>
         </div>
       ))}
       {(tray === 'emoji' || tray === 'stickers') && <div className="tabs tray-tabs">
@@ -164,9 +165,9 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
       <form onSubmit={(e) => { e.preventDefault(); send(); }}>
         <input ref={picker} type="file" multiple hidden data-testid="file" onChange={(e) => pick(e.target.files)}
           accept=".jpg,.jpeg,.png,.webp,.heic,.gif,.mp4,.webm,.mov,.mp3,.m4a,.ogg,.wav,.pdf,.docx,.xlsx,.pptx,.txt" />
-        <button type="button" disabled={!canFiles} title={me.limits.media ? 'Joindre un fichier' : 'Stockage des médias non configuré'} onClick={() => picker.current?.click()} aria-label="Joindre un fichier">📎</button>
-        <button type="button" onClick={() => setTray(tray === 'emoji' || tray === 'stickers' ? '' : 'emoji')} aria-label="Emojis et stickers">😀</button>
-        <button type="button" onClick={() => setTray(tray === 'expr' ? '' : 'expr')} aria-label="Expression de l’avatar">{expr(expression) || '🙂'}</button>
+        <button type="button" disabled={!canFiles} title={me.limits.media ? 'Joindre un fichier' : 'Stockage des médias non configuré'} onClick={() => picker.current?.click()} aria-label="Joindre un fichier"><Paperclip /></button>
+        <button type="button" onClick={() => setTray(tray === 'emoji' || tray === 'stickers' ? '' : 'emoji')} aria-label="Emojis et stickers"><Smile /></button>
+        <button type="button" onClick={() => setTray(tray === 'expr' ? '' : 'expr')} aria-label="Expression de l’avatar">{expr(expression) || <Drama />}</button>
         <textarea ref={area} rows={1} value={text} disabled={!p.send_text} maxLength={4000} placeholder={p.send_text ? 'Ton message…' : 'Envoi de texte désactivé'} aria-label="Message"
           onChange={(e) => { change(e.target.value); setMentionDraft(findMention(e.target.value, e.target.selectionStart)); setMentionCursor(0); }}
           onClick={(e) => { setMentionDraft(findMention(e.currentTarget.value, e.currentTarget.selectionStart)); setMentionCursor(0); }}
@@ -178,8 +179,8 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
             if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); send(); }
           }} />
         {!text.trim() && !jobs.length && me.limits.media && p.send_voice
-          ? <button type="button" className={'primary' + (recording ? ' rec' : '')} onClick={voice} aria-label={recording ? 'Terminer la note vocale' : 'Note vocale'}>{recording ? '⏹' : '🎙️'}</button>
-          : <button className="primary" aria-label="Envoyer">➤</button>}
+          ? <button type="button" className={'primary' + (recording ? ' rec' : '')} onClick={voice} aria-label={recording ? 'Terminer la note vocale' : 'Note vocale'}>{recording ? <Square /> : <Mic />}</button>
+          : <button className="primary" aria-label="Envoyer"><ArrowUp /></button>}
       </form>
     </div>
   );

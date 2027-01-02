@@ -1,3 +1,4 @@
+import { Activity as ActivityIcon, ArrowUpRight, ChevronDown, Clock3, Database, Download, FileText, Flag, HardDrive, Hash, History, Link2, MessageSquare, Plus, RefreshCw, SlidersHorizontal, Sparkles, Sticker, Users, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, upload } from './api';
 import { Modal, size } from './ui';
@@ -5,10 +6,10 @@ import { PERMISSIONS } from '../../server/shared';
 import type { Me } from './types';
 
 const SECTIONS = [
-  { id: 'Membres', icon: '◉', hint: 'Accès et permissions' },
-  { id: 'Salons', icon: '⌘', hint: 'Espaces du groupe' },
-  { id: 'Stockage', icon: '▤', hint: 'Médias et quotas' },
-  { id: 'Activité', icon: '⌁', hint: 'Sécurité et suivi' },
+  { id: 'Membres', icon: <Users />, hint: 'Accès et permissions' },
+  { id: 'Salons', icon: <Hash />, hint: 'Espaces du groupe' },
+  { id: 'Stockage', icon: <HardDrive />, hint: 'Médias et quotas' },
+  { id: 'Activité', icon: <ActivityIcon />, hint: 'Sécurité et suivi' },
 ] as const;
 
 const roleName = (role: string) => role === 'owner' ? 'Propriétaire' : role === 'admin' ? 'Administrateur' : 'Membre';
@@ -83,7 +84,7 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
             </div>
             <div className="admin-hero-control">
               <span className="admin-live"><i /> SYSTÈME ACTIF</span>
-              <button type="button" className="admin-refresh" onClick={load} aria-label="Actualiser les données">↻ <span>Actualiser</span></button>
+              <button type="button" className="admin-refresh" onClick={load} aria-label="Actualiser les données"><RefreshCw /> <span>Actualiser</span></button>
             </div>
           </div>
           <div className="admin-hero-foot">
@@ -94,10 +95,10 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
         </section>
 
         <section className="admin-metrics" aria-label="Vue d’ensemble">
-          <article className="admin-metric admin-metric-members"><span className="admin-metric-icon">◉</span><small>MEMBRES</small><strong>{d.members.length}</strong><span>{online} connecté(s) actuellement</span></article>
-          <article className="admin-metric"><span className="admin-metric-icon">⌘</span><small>SALONS OUVERTS</small><strong>{activeRooms}<i> / {d.rooms.length}</i></strong><span>Espaces accessibles</span></article>
-          <article className="admin-metric"><span className="admin-metric-icon">⚑</span><small>À EXAMINER</small><strong>{pendingReports}</strong><span>{pendingReports ? 'Signalement(s) en attente' : 'Aucun signalement en attente'}</span></article>
-          <article className="admin-metric"><span className="admin-metric-icon">▤</span><small>MESSAGES · 24 H</small><strong>{d.stats.messages24h}</strong><span>{d.stats.messages} au total</span></article>
+          <article className="admin-metric admin-metric-members"><span className="admin-metric-icon"><Users /></span><small>MEMBRES</small><strong>{d.members.length}</strong><span>{online} connecté(s) actuellement</span></article>
+          <article className="admin-metric"><span className="admin-metric-icon"><Hash /></span><small>SALONS OUVERTS</small><strong>{activeRooms}<i> / {d.rooms.length}</i></strong><span>Espaces accessibles</span></article>
+          <article className="admin-metric"><span className="admin-metric-icon"><Flag /></span><small>À EXAMINER</small><strong>{pendingReports}</strong><span>{pendingReports ? 'Signalement(s) en attente' : 'Aucun signalement en attente'}</span></article>
+          <article className="admin-metric"><span className="admin-metric-icon"><MessageSquare /></span><small>MESSAGES · 24 H</small><strong>{d.stats.messages24h}</strong><span>{d.stats.messages} au total</span></article>
         </section>
 
         <nav className="admin-nav" aria-label="Sections administration">
@@ -110,7 +111,7 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
           ))}
         </nav>
 
-        {msg && <div className="admin-notice" role="status"><span>✦</span><p>{msg}</p><button type="button" onClick={() => setMsg('')} aria-label="Masquer le message">✕</button></div>}
+        {msg && <div className="admin-notice" role="status"><span><Sparkles /></span><p>{msg}</p><button type="button" onClick={() => setMsg('')} aria-label="Masquer le message"><X /></button></div>}
         {ratio >= 0.7 && <div className="admin-warning"><b>Attention au stockage</b><span>{Math.round(ratio * 100)} % du quota utilisé{ratio >= 0.85 ? ' — libère de l’espace rapidement.' : '.'}</span></div>}
 
         <div className="admin-section-heading">
@@ -120,11 +121,11 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
 
         {tab === 'Membres' && <>
           {can.manage_members && <section className="admin-panel admin-invite-panel">
-            <div className="admin-panel-heading"><span className="admin-panel-icon">＋</span><div><h3>Nouvelle invitation</h3><p>Crée un accès individuel et temporaire au Gang.</p></div></div>
+            <div className="admin-panel-heading"><span className="admin-panel-icon"><Plus /></span><div><h3>Nouvelle invitation</h3><p>Crée un accès individuel et temporaire au Gang.</p></div></div>
             <form className="admin-invite-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); invite({ label: f.get('label'), hours: Number(f.get('hours')) }); }}>
               <label>DESTINATAIRE<input name="label" placeholder="Ex. : Nouveau membre" aria-label="Libellé de l’invitation" /></label>
               <label>VALIDITÉ<select name="hours" aria-label="Durée"><option value="24">24 heures</option><option value="72">3 jours</option><option value="168">7 jours</option></select></label>
-              <button className="primary admin-primary">Créer une invitation <span>↗</span></button>
+              <button className="primary admin-primary">Créer une invitation <span><ArrowUpRight /></span></button>
             </form>
             {link && <div className="admin-invite-result"><div><b>Invitation prête</b><small>Lien à usage unique · affiché une seule fois</small></div><input readOnly value={link} data-testid="invite-link" onFocus={(e) => e.target.select()} /><button type="button" onClick={() => navigator.clipboard.writeText(link).then(() => setMsg('Lien copié.'))}>Copier le lien</button></div>}
           </section>}
@@ -140,7 +141,7 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
                     <span className="admin-member-avatar">{m.nickname.slice(0, 1).toUpperCase()}</span>
                     <span className="admin-member-identity"><b>{m.nickname}</b><small>{roleName(m.role)} · {m.sessions} session(s)</small></span>
                     <span className={`admin-pill ${m.status === 'active' ? 'is-active' : m.status === 'suspended' ? 'is-suspended' : 'is-removed'}`}><i />{statusName(m.status)}</span>
-                    <span className="admin-member-chevron">⌄</span>
+                    <span className="admin-member-chevron"><ChevronDown /></span>
                   </summary>
                   <div className="admin-member-body">
                     {!editable ? <p className="muted">Ce compte est protégé par la hiérarchie des rôles.</p> : <>
@@ -160,10 +161,10 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
             })}
           </div>
           <section className="admin-panel admin-invitations">
-            <div className="admin-panel-heading"><span className="admin-panel-icon">↗</span><div><h3>Historique des invitations</h3><p>Suivi des liens créés, utilisés ou révoqués.</p></div></div>
+            <div className="admin-panel-heading"><span className="admin-panel-icon"><History /></span><div><h3>Historique des invitations</h3><p>Suivi des liens créés, utilisés ou révoqués.</p></div></div>
             <div className="admin-record-list">
               {d.invitations.map((i: any) => <div key={i.id} className="admin-record">
-                <span className="admin-record-symbol">⌁</span><span className="grow"><b>{i.resetFor ? `Réinitialisation de ${i.resetFor}` : i.label || 'Invitation'}</b><small>{i.state}</small></span>
+                <span className="admin-record-symbol"><Link2 /></span><span className="grow"><b>{i.resetFor ? `Réinitialisation de ${i.resetFor}` : i.label || 'Invitation'}</b><small>{i.state}</small></span>
                 <span className={`admin-pill ${i.state === 'active' ? 'is-active' : 'is-neutral'}`}>{i.state}</span>
                 {i.state === 'active' && can.manage_members && <button type="button" className="admin-record-action" onClick={() => act(api(`/admin/invitations/${i.id}`, 'DELETE'))}>Révoquer</button>}
               </div>)}
@@ -174,12 +175,12 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
 
         {tab === 'Salons' && (can.manage_rooms ? <>
           {me.role === 'owner' && <section className="admin-panel admin-group-identity">
-            <div className="admin-panel-heading"><span className="admin-panel-icon">✦</span><div><h3>Identité du groupe</h3><p>Le nom affiché dans l’application et sur l’écran de connexion.</p></div></div>
+            <div className="admin-panel-heading"><span className="admin-panel-icon"><Sparkles /></span><div><h3>Identité du groupe</h3><p>Le nom affiché dans l’application et sur l’écran de connexion.</p></div></div>
             <form onSubmit={(e) => { e.preventDefault(); act(api('/admin/settings', 'PATCH', { groupName })); }}>
               <label>NOM DU GROUPE<input aria-label="Nom du groupe" value={groupName} onChange={(e) => setGroupName(e.target.value)} maxLength={80} /></label>
               <NameSymbolPicker onInsert={(symbol) => setGroupName((value) => value + symbol)} />
               <small className="admin-name-help">De 2 à 40 caractères Unicode : lettres stylisées, symboles et emoji acceptés.</small>
-              <button className="primary admin-primary" aria-label="Enregistrer le nom du groupe">Enregistrer le nom du groupe <span>↗</span></button>
+              <button className="primary admin-primary" aria-label="Enregistrer le nom du groupe">Enregistrer le nom du groupe <span><ArrowUpRight /></span></button>
             </form>
           </section>}
           <div className="admin-room-grid">
@@ -193,12 +194,12 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
             </article>)}
           </div>
           <section className="admin-panel admin-create-room">
-            <div className="admin-panel-heading"><span className="admin-panel-icon">＋</span><div><h3>Créer un espace</h3><p>Ajoute un nouveau salon thématique à la communauté.</p></div></div>
+            <div className="admin-panel-heading"><span className="admin-panel-icon"><Plus /></span><div><h3>Créer un espace</h3><p>Ajoute un nouveau salon thématique à la communauté.</p></div></div>
             <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); e.currentTarget.reset(); act(api('/admin/rooms', 'POST', { name: f.get('name') })); }}>
-              <label>NOM DU SALON<input name="name" placeholder="Ex. : Cinéma, Manga, Gaming…" required aria-label="Nom du salon" /></label><button className="primary admin-primary">Ajouter le salon <span>↗</span></button>
+              <label>NOM DU SALON<input name="name" placeholder="Ex. : Cinéma, Manga, Gaming…" required aria-label="Nom du salon" /></label><button className="primary admin-primary">Ajouter le salon <span><ArrowUpRight /></span></button>
             </form>
           </section>
-          {me.limits.media && <section className="admin-panel admin-sticker-upload"><div className="admin-panel-heading"><span className="admin-panel-icon">◇</span><div><h3>Identité visuelle du Gang</h3><p>Ajoute un sticker partagé (image autorisée, 2 Mo maximum).</p></div></div><label className="admin-upload-zone"><span>＋</span><b>Choisir un fichier image</b><small>JPG · PNG · WEBP · GIF</small><input type="file" accept=".jpg,.jpeg,.png,.webp,.gif" onChange={(e) => { const f = e.target.files?.[0]; if (f) act(upload(f, f.name, { purpose: 'sticker' }, () => {})); }} /></label></section>}
+          {me.limits.media && <section className="admin-panel admin-sticker-upload"><div className="admin-panel-heading"><span className="admin-panel-icon"><Sticker /></span><div><h3>Identité visuelle du Gang</h3><p>Ajoute un sticker partagé (image autorisée, 2 Mo maximum).</p></div></div><label className="admin-upload-zone"><span>＋</span><b>Choisir un fichier image</b><small>JPG · PNG · WEBP · GIF</small><input type="file" accept=".jpg,.jpeg,.png,.webp,.gif" onChange={(e) => { const f = e.target.files?.[0]; if (f) act(upload(f, f.name, { purpose: 'sticker' }, () => {})); }} /></label></section>}
         </> : <p className="admin-empty">Le droit « Gérer les salons » est requis pour modifier ces espaces.</p>)}
 
         {tab === 'Stockage' && <>
@@ -207,26 +208,26 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
             <progress value={Math.min(1, Math.max(0, ratio))} max={1} />
             <div className="admin-storage-figures"><div><b>{size(d.usage.bytes)}</b><small>UTILISÉS</small></div><div><b>{size(d.settings.storageLimit)}</b><small>QUOTA TOTAL</small></div><div><b>{d.usage.files}</b><small>FICHIERS</small></div></div>
           </section>
-          <div className="admin-data-strip"><div><span>▤</span><small>BASE DE DONNÉES</small><b>{size(d.stats.dbBytes)}</b></div><p>Capacité déterminée par l’offre Neon actuelle. Les messages privés ne figurent pas dans les exports du groupe.</p></div>
+          <div className="admin-data-strip"><div><span><Database /></span><small>BASE DE DONNÉES</small><b>{size(d.stats.dbBytes)}</b></div><p>Capacité déterminée par l’offre Neon actuelle. Les messages privés ne figurent pas dans les exports du groupe.</p></div>
           {me.role === 'owner' && <section className="admin-panel admin-settings-panel">
-            <div className="admin-panel-heading"><span className="admin-panel-icon">⚙</span><div><h3>Paramètres de la plateforme</h3><p>Limites globales et règles de fonctionnement.</p></div></div>
+            <div className="admin-panel-heading"><span className="admin-panel-icon"><SlidersHorizontal /></span><div><h3>Paramètres de la plateforme</h3><p>Limites globales et règles de fonctionnement.</p></div></div>
             <form onSubmit={settings} className="admin-settings-grid">
               <label>QUOTA MÉDIAS (GO)<input name="storage" type="number" step="0.1" min="0.1" max={d.hardLimits.storage / 1e9} defaultValue={d.settings.storageLimit / 1e9} /></label>
               <label>TAILLE MAX. PAR FICHIER (MO)<input name="file" type="number" min="1" max={d.hardLimits.file / 1e6} defaultValue={d.settings.maxFileSize / 1e6} /></label>
               <label>MESSAGES / MINUTE / MEMBRE<input name="rate" type="number" min="20" max="600" defaultValue={d.settings.messagesPerMinute} /></label>
               <label>EXTENSIONS DÉSACTIVÉES<input name="types" defaultValue={d.settings.disabledTypes.join(', ')} placeholder="ex. mp4, pdf" /></label>
               <label className="check admin-toggle"><input name="nick" type="checkbox" defaultChecked={d.settings.allowNicknameChange} />Autoriser les membres à changer de surnom</label>
-              <button className="primary admin-primary">Enregistrer les paramètres <span>↗</span></button>
+              <button className="primary admin-primary">Enregistrer les paramètres <span><ArrowUpRight /></span></button>
             </form>
           </section>}
           <section className="admin-panel">
-            <div className="admin-panel-heading"><span className="admin-panel-icon">▧</span><div><h3>Fichiers partagés</h3><p>Les fichiers les plus volumineux en premier. Les médias privés sont exclus.</p></div></div>
+            <div className="admin-panel-heading"><span className="admin-panel-icon"><FileText /></span><div><h3>Fichiers partagés</h3><p>Les fichiers les plus volumineux en premier. Les médias privés sont exclus.</p></div></div>
             <div className="admin-record-list">
-              {d.files.map((f: any) => <div key={f.id} className="admin-record"><span className="admin-record-symbol">▤</span><span className="grow"><b>{f.filename}</b><small>{f.author} · {size(f.size)}</small></span>{can.delete_any && <button type="button" className="admin-record-action danger" onClick={() => confirm('Supprimer ce fichier ?') && act(api(`/admin/files/${f.id}`, 'DELETE'))}>Supprimer</button>}</div>)}
+              {d.files.map((f: any) => <div key={f.id} className="admin-record"><span className="admin-record-symbol"><FileText /></span><span className="grow"><b>{f.filename}</b><small>{f.author} · {size(f.size)}</small></span>{can.delete_any && <button type="button" className="admin-record-action danger" onClick={() => confirm('Supprimer ce fichier ?') && act(api(`/admin/files/${f.id}`, 'DELETE'))}>Supprimer</button>}</div>)}
               {!d.files.length && <p className="admin-empty">Aucun fichier partagé pour le moment.</p>}
             </div>
           </section>
-          {me.role === 'owner' && <a className="admin-export" href="/api/admin/export"><span>↓</span><div><b>Exporter les données du groupe</b><small>Fichier JSON · les messages privés sont exclus</small></div><span>↗</span></a>}
+          {me.role === 'owner' && <a className="admin-export" href="/api/admin/export"><span><Download /></span><div><b>Exporter les données du groupe</b><small>Fichier JSON · les messages privés sont exclus</small></div><span><ArrowUpRight /></span></a>}
         </>}
 
         {tab === 'Activité' && <>
@@ -236,7 +237,7 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
             <article><small>ERREURS SIGNALÉES</small><b>{d.errors.length}</b><span>Depuis le démarrage</span></article>
           </div>
           <section className="admin-panel">
-            <div className="admin-panel-heading"><span className="admin-panel-icon admin-alert-icon">⚑</span><div><h3>Signalements en attente</h3><p>Les messages privés ne sont pas exposés dans cette vue.</p></div><span className="admin-panel-count">{pendingReports}</span></div>
+            <div className="admin-panel-heading"><span className="admin-panel-icon admin-alert-icon"><Flag /></span><div><h3>Signalements en attente</h3><p>Les messages privés ne sont pas exposés dans cette vue.</p></div><span className="admin-panel-count">{pendingReports}</span></div>
             <div className="admin-report-list">
               {d.reports.map((r: any) => <article key={r.id} className="admin-report"><div className="admin-report-mark">!</div><div className="grow"><b>{r.reporter} <span>signale</span> {r.author}</b><p>{r.reason}</p><small>{r.excerpt || 'Contenu non affiché'} · {dateLabel(r.created_at)}</small></div><button type="button" onClick={() => act(api(`/admin/reports/${r.id}/resolve`, 'POST', {}))}>Marquer traité</button></article>)}
               {!d.reports.length && <p className="admin-empty">Aucun signalement en attente. Tout est calme.</p>}
@@ -244,14 +245,14 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
           </section>
           <div className="admin-activity-columns">
             <section className="admin-panel">
-              <div className="admin-panel-heading"><span className="admin-panel-icon">⌁</span><div><h3>Journal technique</h3><p>Événements recensés par le serveur.</p></div></div>
+              <div className="admin-panel-heading"><span className="admin-panel-icon"><ActivityIcon /></span><div><h3>Journal technique</h3><p>Événements recensés par le serveur.</p></div></div>
               <div className="admin-timeline">
                 {d.errors.map((e: any, i: number) => <div key={i} className="admin-timeline-item"><i className="is-error" /><div><b>{e.what}</b><small>{e.at}</small></div></div>)}
                 {!d.errors.length && <p className="admin-empty">Aucune erreur depuis le démarrage.</p>}
               </div>
             </section>
             <section className="admin-panel">
-              <div className="admin-panel-heading"><span className="admin-panel-icon">◷</span><div><h3>Journal d’audit</h3><p>Actions effectuées dans l’administration.</p></div></div>
+              <div className="admin-panel-heading"><span className="admin-panel-icon"><Clock3 /></span><div><h3>Journal d’audit</h3><p>Actions effectuées dans l’administration.</p></div></div>
               <div className="admin-timeline">
                 {d.logs.map((l: any, i: number) => <div key={i} className="admin-timeline-item"><i /><div><b>{l.action}</b><small>{dateLabel(l.created_at)} · {l.actor || 'Système'}</small></div></div>)}
                 {!d.logs.length && <p className="admin-empty">Aucune action enregistrée.</p>}
