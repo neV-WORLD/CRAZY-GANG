@@ -233,6 +233,20 @@ test('PWA et tailles tablette / ordinateur', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Retirer', exact: true })).toBeVisible();
   const savedAvatar = await page.evaluate(async () => (await (await fetch('/api/me')).json()).avatar);
   expect(savedAvatar).toBeTruthy();
+
+  // Surnom : symboles Unicode, palette rapide et persistance serveur.
+  const nicknameInput = page.getByRole('textbox', { name: 'Surnom' });
+  await nicknameInput.fill('Névメ');
+  await page.locator('.profile-symbol-picker').getByRole('button', { name: 'Ajouter ✦' }).click();
+  await expect(nicknameInput).toHaveValue('Névメ✦');
+  await page.getByRole('button', { name: 'Enregistrer mon profil' }).click();
+  await expect(page.getByText('Ton profil a été mis à jour.', { exact: true })).toBeVisible();
+  await expect(page.locator('.profile-hero-copy h1')).toHaveText('Névメ✦');
+  await expect.poll(async () => page.evaluate(async () => (await (await fetch('/api/me')).json()).nickname)).toBe('Névメ✦');
+  await nicknameInput.fill('Boss');
+  await page.getByRole('button', { name: 'Enregistrer mon profil' }).click();
+  await expect(page.locator('.profile-hero-copy h1')).toHaveText('Boss');
+
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.locator('.profile-shell').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: `${SHOTS}/14-profil-identite.png` });

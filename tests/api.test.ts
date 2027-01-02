@@ -222,6 +222,17 @@ describe('permissions et administration', () => {
     expect((await owner.req('/api/admin/rooms/' + room.id, 'PATCH', { name: '😀'.repeat(41) })).status).toBe(400);
     await owner.req('/api/admin/settings', 'PATCH', { groupName: 'CRΛZYメGΛNG' });
   });
+  it('surnoms : lettres stylisées, symboles Unicode et connexion compatibles', async () => {
+    const original = (await owner.req('/api/me')).body.nickname;
+    const decorated = '꧁Névメ♡22꧂';
+    expect((await owner.req('/api/me', 'PATCH', { nickname: decorated })).status).toBe(200);
+    expect((await owner.req('/api/me')).body.nickname).toBe(decorated);
+    expect((await new User().req('/api/login', 'POST', { nickname: decorated, secret: 'secret-du-boss' })).status).toBe(200);
+    expect((await owner.req('/api/me', 'PATCH', { nickname: 'Nom' + String.fromCharCode(10) + 'coupé' })).status).toBe(400);
+    expect((await owner.req('/api/me', 'PATCH', { nickname: 'A'.repeat(25) })).status).toBe(400);
+    expect((await owner.req('/api/me', 'PATCH', { nickname: 'Nom' + String.fromCharCode(0x202e) })).status).toBe(400);
+    await owner.req('/api/me', 'PATCH', { nickname: original });
+  });
 });
 
 describe('médias', () => {

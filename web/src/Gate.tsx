@@ -46,7 +46,7 @@ export default function Gate({ onDone }: { onDone: () => void }) {
         <h2>{mode === 'login' ? 'Accès membre' : mode === 'setup' ? 'Créer le propriétaire' : info?.reset ? `Nouveau secret pour ${info.nickname}` : 'Rejoindre le gang'}</h2>
         {mode === 'setup' && <label>Code de création (OWNER_SETUP_TOKEN)<input name="token" type="password" required autoComplete="off" /></label>}
         {mode === 'invite' && !info && <label>Lien ou code d’invitation<input value={invite} onChange={(e) => setInvite(e.target.value.replace(/^.*#invite=/, ''))} required /></label>}
-        {!(mode === 'invite' && info?.reset) && <label>Surnom<input name="nickname" required minLength={2} maxLength={24} autoComplete="username" autoCapitalize="none" /></label>}
+        {!(mode === 'invite' && info?.reset) && <label>Surnom<input name="nickname" required minLength={2} maxLength={48} autoComplete="username" autoCapitalize="none" /></label>}
         <label>Secret personnel<input name="secret" type="password" required minLength={mode === 'login' ? 1 : 8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
         {mode !== 'login' && <label>Confirme le secret<input name="confirm" type="password" required autoComplete="new-password" /></label>}
         {error && <p className="error" role="alert">{error}</p>}

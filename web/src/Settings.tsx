@@ -22,6 +22,14 @@ const SECTIONS = [
 ] as const;
 type Section = typeof SECTIONS[number]['id'];
 const roleName = (role: string) => role === 'owner' ? 'Propriétaire' : role === 'admin' ? 'Administrateur' : 'Membre';
+const NICKNAME_SYMBOLS = ['メ', 'Λ', 'Ω', '乂', 'ツ', '彡', '亗', '々', '〆', '★', '✦', '♛', '•', '・', '×', '☾', '⟡', '꧁', '꧂', '♡', '༒', '𓆩', '𓆪', '『', '』', '【', '】'];
+
+function NicknameSymbolPicker({ onInsert }: { onInsert: (symbol: string) => void }) {
+  return <div className="profile-symbol-picker" aria-label="Caractères spéciaux pour le surnom">
+    <span>AJOUTER UN SYMBOLE</span>
+    <div>{NICKNAME_SYMBOLS.map((symbol) => <button key={symbol} type="button" aria-label={'Ajouter ' + symbol} title={'Ajouter ' + symbol} onClick={() => onInsert(symbol)}>{symbol}</button>)}</div>
+  </div>;
+}
 
 export default function Settings({ me, reload, onClose, onLogout, onInstall }: { me: Me; reload: () => void; onClose: () => void; onLogout: () => void; onInstall: () => void }) {
   const [section, setSection] = useState<Section>('profil');
@@ -49,6 +57,11 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
   };
   const pref = (p: Prefs) => save({ prefs: p }, 'Préférence mise à jour.');
   const canChangeNickname = me.role !== 'member' || me.limits.allowNicknameChange;
+  const appendNicknameSymbol = (symbol: string) => setNickname((value) => Array.from(value).length < 24 ? value + symbol : value);
+  const updateNickname = (value: string) => {
+    const normalized = value.normalize('NFC');
+    if (Array.from(normalized).length <= 24) setNickname(normalized);
+  };
 
   async function avatar(f?: File) {
     if (!f) return;
@@ -180,7 +193,9 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
           <section className="profile-panel">
             <div className="profile-panel-heading"><span className="profile-panel-icon">◈</span><div><h3>Identité personnelle</h3><p>Ces informations apparaissent dans les conversations et les espaces du groupe.</p></div></div>
             <form className="profile-form" onSubmit={profile}>
-              <label>TON SURNOM<input aria-label="Surnom" name="nickname" value={nickname} onChange={(e) => setNickname(e.target.value)} minLength={2} maxLength={24} required disabled={!canChangeNickname} /></label>
+              <label>TON SURNOM<input aria-label="Surnom" name="nickname" value={nickname} onChange={(e) => updateNickname(e.target.value)} minLength={2} maxLength={48} required disabled={!canChangeNickname} /></label>
+              {canChangeNickname && <NicknameSymbolPicker onInsert={appendNicknameSymbol} />}
+              <p className="profile-nickname-hint">Lettres, symboles, caractères japonais et emoji acceptés · 24 caractères maximum.</p>
               {!canChangeNickname && <p className="profile-field-hint">Le changement de surnom est actuellement désactivé par l’administration.</p>}
               <label>TON STATUT<input aria-label="Statut" name="status" value={status} onChange={(e) => setStatus(e.target.value)} maxLength={80} placeholder="Ex. : Disponible pour discuter…" /></label>
               <div className="profile-color-field">

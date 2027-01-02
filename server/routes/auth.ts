@@ -6,7 +6,10 @@ import { cookieName, hashSecret, nickKey, sha, startSession, verifySecret } from
 import { tx } from '../db.js';
 import { fail } from '../http.js';
 
-export const nickname = z.string().trim().min(2).max(24).regex(/^[\p{L}\p{N}_.\- ]+$/u, 'surnom');
+export const nickname = z.string().transform((value) => value.normalize('NFC').trim())
+  .refine((value) => { const n = Array.from(value).length; return n >= 2 && n <= 24; }, 'Le surnom doit compter de 2 à 24 caractères.')
+  .refine((value) => !/[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u.test(value), 'Les caractères de contrôle ne sont pas autorisés.')
+  .refine((value) => /[\p{L}\p{N}\p{P}\p{S}]/u.test(value), 'Le surnom doit contenir des caractères visibles.');
 export const secret = z.string().min(8, 'secret : 8 caractères minimum').max(128);
 const dummy = hashSecret('leurre-anti-enumeration');
 const same = (a: string, b: string) => timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
