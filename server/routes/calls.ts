@@ -26,6 +26,7 @@ function accessToken(ctx: Ctx, me: Me, roomName: string) {
       room: roomName,
       roomJoin: true,
       canPublish: true,
+      canPublishSources: ['microphone', 'camera'],
       canSubscribe: true,
       canPublishData: false,
     },
