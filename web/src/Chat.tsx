@@ -253,7 +253,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         <button className="extra" onClick={() => setView('install')}><span aria-hidden="true">📲</span><small>Installer</small></button>
       </nav>
       {!connected && section !== 'messages' && <div className="offline top" role="status">{navigator.onLine ? 'Reconnexion au serveur…' : 'Hors ligne'}</div>}
-      {section === 'home' && <Home me={me} boot={boot} online={online} activity={activity || []} title={title} open={open} go={go} invite={() => setView('admin')} />}
+      {section === 'home' && <Home me={me} boot={boot} online={online} activity={activity || []} title={title} open={open} go={go} invite={() => setView('admin')} dm={dm} />}
       {section === 'activity' && <ActivityPage items={activity} unread={unreadActivity} boot={boot} title={title} open={open} />}
       {section === 'explore' && <Explore me={me} boot={boot} online={online} title={title} open={open} dm={dm} />}
       {section === 'messages' && <>
