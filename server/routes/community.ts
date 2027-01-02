@@ -6,7 +6,7 @@ import { tx } from '../db.js';
 import { fail } from '../http.js';
 
 const displayText = (max: number, min = 1) => z.string().transform((v) => v.normalize('NFC').trim())
-  .refine((v) => v.length >= min && v.length <= max, \`Le texte doit compter de \${min} à \${max} caractères.\`)
+  .refine((v) => v.length >= min && v.length <= max, `Le texte doit compter de ${min} à ${max} caractères.`)
   .refine((v) => !/[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u.test(v), 'Caractères de contrôle interdits.');
 
 function decodeXml(value: string) {
@@ -19,7 +19,7 @@ function decodeXml(value: string) {
     .replace(/\s+/g, ' ').trim();
 }
 function xmlField(block: string, tag: string) {
-  const re = new RegExp(\`<\${tag}(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/\${tag}>\`, 'i');
+  const re = new RegExp(`<${tag}(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/${tag}>`, 'i');
   const match = block.match(re);
   return match ? decodeXml(match[1]) : '';
 }
@@ -41,7 +41,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
 
   // A request is deliberately not an account: approval still requires a single-use invitation.
   app.post('/api/access-requests', async (req) => {
-    limit(\`access-request:\${req.ip}\`, 3, 60 * 60_000);
+    limit(`access-request:${req.ip}`, 3, 60 * 60_000);
     const b = parse(z.object({
       nickname: displayText(24, 2),
       contact: z.string().trim().max(100).default(''),
@@ -49,8 +49,8 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     }).strict(), req.body);
     const ipHash = sha(String(req.ip || 'unknown'));
     const duplicate = await db.query(
-      \`SELECT 1 FROM access_requests WHERE status='pending' AND
-       (lower(nickname)=lower($1) OR (ip_hash=$2 AND created_at>now()-interval '24 hours')) LIMIT 1\`,
+      `SELECT 1 FROM access_requests WHERE status='pending' AND
+       (lower(nickname)=lower($1) OR (ip_hash=$2 AND created_at>now()-interval '24 hours')) LIMIT 1`,
       [b.nickname, ipHash],
     );
     if (duplicate.rowCount) return { ok: true };
@@ -66,8 +66,8 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/api/admin/access-requests', async (req, reply) => {
     await staff(req, reply, 'manage_members');
     const requests = (await db.query(
-      \`SELECT id,nickname,contact,reason,status,created_at AS "createdAt"
-         FROM access_requests WHERE status='pending' ORDER BY created_at ASC LIMIT 100\`,
+      `SELECT id,nickname,contact,reason,status,created_at AS "createdAt"
+         FROM access_requests WHERE status='pending' ORDER BY created_at ASC LIMIT 100`,
     )).rows;
     return { requests };
   });
@@ -78,8 +78,8 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     const b = parse(z.object({ decision: z.enum(['approve', 'reject']) }).strict(), req.body);
     if (b.decision === 'reject') {
       const result = await db.query(
-        \`UPDATE access_requests SET status='rejected',reviewed_at=now(),reviewed_by=$2
-          WHERE id=$1 AND status='pending' RETURNING id\`, [requestId, me.id]);
+        `UPDATE access_requests SET status='rejected',reviewed_at=now(),reviewed_by=$2
+          WHERE id=$1 AND status='pending' RETURNING id`, [requestId, me.id]);
       if (!result.rowCount) fail(404, 'Demande introuvable ou déjà traitée.');
       await audit(me.id, 'access_request.reject', requestId);
       return { ok: true };
@@ -87,29 +87,29 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     const invitation = token();
     const created = await tx(db, async (c) => {
       const request = (await c.query(
-        \`UPDATE access_requests SET status='approved',reviewed_at=now(),reviewed_by=$2
-          WHERE id=$1 AND status='pending' RETURNING nickname,id\`, [requestId, me.id])).rows[0];
+        `UPDATE access_requests SET status='approved',reviewed_at=now(),reviewed_by=$2
+          WHERE id=$1 AND status='pending' RETURNING nickname,id`, [requestId, me.id])).rows[0];
       if (!request) fail(404, 'Demande introuvable ou déjà traitée.');
       await c.query(
-        \`INSERT INTO invitations(token_hash,label,created_by,expires_at)
-         VALUES($1,$2,$3,now()+interval '72 hours')\`, [sha(invitation), \`Admission · \${request.nickname}\`, me.id]);
+        `INSERT INTO invitations(token_hash,label,created_by,expires_at)
+         VALUES($1,$2,$3,now()+interval '72 hours')`, [sha(invitation), `Admission · ${request.nickname}`, me.id]);
       return request as { id: string; nickname: string };
     });
     await audit(me.id, 'access_request.approve', requestId, { nickname: created.nickname });
-    return { ok: true, nickname: created.nickname, path: \`/#invite=\${invitation}\` };
+    return { ok: true, nickname: created.nickname, path: `/#invite=${invitation}` };
   });
 
   app.get('/api/members/:id/profile', async (req, reply) => {
     const me = await ctx.auth(req, reply);
     const memberId = id(req);
     const member = (await db.query(
-      \`SELECT u.id,u.nickname,u.status_text AS status,u.bio,u.avatar_color AS color,
+      `SELECT u.id,u.nickname,u.status_text AS status,u.bio,u.avatar_color AS color,
               u.avatar_attachment_id AS avatar,m.role,u.created_at AS "joinedAt"
          FROM users u JOIN group_memberships m ON m.user_id=u.id
-        WHERE u.id=$1 AND m.status='active'\`, [memberId])).rows[0];
+        WHERE u.id=$1 AND m.status='active'`, [memberId])).rows[0];
     if (!member) fail(404, 'Membre introuvable.');
     const online = hub.online().includes(memberId);
-    const hidden = await db.query(\`SELECT coalesce((prefs->>'presence')::boolean,true) AS visible FROM users WHERE id=$1\`, [memberId]);
+    const hidden = await db.query(`SELECT coalesce((prefs->>'presence')::boolean,true) AS visible FROM users WHERE id=$1`, [memberId]);
     return { ...member, online: online && (hidden.rows[0]?.visible ?? true), isSelf: memberId === me.id };
   });
 
@@ -118,11 +118,11 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     const b = parse(z.object({ attachmentId: uuid.nullable() }).strict(), req.body);
     if (b.attachmentId) {
       const a = (await db.query(
-        \`SELECT id FROM attachments WHERE id=$1 AND purpose='background' AND status='ready'\`, [b.attachmentId])).rows[0];
+        `SELECT id FROM attachments WHERE id=$1 AND purpose='background' AND status='ready'`, [b.attachmentId])).rows[0];
       if (!a) fail(400, 'Image de fond indisponible.');
     }
     await db.query(
-      \`UPDATE app_appearance SET global_background_attachment_id=$1,updated_by=$2,updated_at=now() WHERE singleton=true\`,
+      `UPDATE app_appearance SET global_background_attachment_id=$1,updated_by=$2,updated_at=now() WHERE singleton=true`,
       [b.attachmentId, me.id]);
     await audit(me.id, 'appearance.global', b.attachmentId || 'reset');
     hub.broadcast('room.updated', {});
@@ -133,16 +133,16 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     const me = await staff(req, reply, 'manage_rooms');
     const roomId = id(req);
     const b = parse(z.object({ attachmentId: uuid.nullable() }).strict(), req.body);
-    const room = (await db.query(\`SELECT id FROM rooms WHERE id=$1 AND kind<>'dm'\`, [roomId])).rows[0];
+    const room = (await db.query(`SELECT id FROM rooms WHERE id=$1 AND kind<>'dm'`, [roomId])).rows[0];
     if (!room) fail(404, 'Salon introuvable.');
     if (b.attachmentId) {
       const a = (await db.query(
-        \`SELECT id FROM attachments WHERE id=$1 AND purpose='background' AND status='ready'\`, [b.attachmentId])).rows[0];
+        `SELECT id FROM attachments WHERE id=$1 AND purpose='background' AND status='ready'`, [b.attachmentId])).rows[0];
       if (!a) fail(400, 'Image de fond indisponible.');
       await db.query(
-        \`INSERT INTO room_appearance(room_id,background_attachment_id,updated_by)
+        `INSERT INTO room_appearance(room_id,background_attachment_id,updated_by)
          VALUES($1,$2,$3) ON CONFLICT(room_id) DO UPDATE
-         SET background_attachment_id=$2,updated_by=$3,updated_at=now()\`,
+         SET background_attachment_id=$2,updated_by=$3,updated_at=now()`,
         [roomId, b.attachmentId, me.id]);
     } else {
       await db.query('DELETE FROM room_appearance WHERE room_id=$1', [roomId]);
@@ -219,20 +219,20 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     const b = parse(postInput, req.body);
     if (b.kind === 'event' && !b.startsAt) fail(400, 'La date de l’événement est obligatoire.');
     if (b.roomId) {
-      const room = (await db.query(\`SELECT id FROM rooms WHERE id=$1 AND kind<>'dm' AND enabled=true\`, [b.roomId])).rows[0];
+      const room = (await db.query(`SELECT id FROM rooms WHERE id=$1 AND kind<>'dm' AND enabled=true`, [b.roomId])).rows[0];
       if (!room) fail(400, 'Salon de destination indisponible.');
     }
     if (b.imageId) {
-      const image = (await db.query(\`SELECT id FROM attachments WHERE id=$1 AND status='ready' AND purpose='background'\`, [b.imageId])).rows[0];
+      const image = (await db.query(`SELECT id FROM attachments WHERE id=$1 AND status='ready' AND purpose='background'`, [b.imageId])).rows[0];
       if (!image) fail(400, 'Visuel indisponible.');
     }
     const publishAt = b.publishAt || new Date().toISOString();
     const created = (await db.query(
-      \`INSERT INTO community_posts(kind,title,body,room_id,image_attachment_id,starts_at,location,publish_at,published_at,created_by)
+      `INSERT INTO community_posts(kind,title,body,room_id,image_attachment_id,starts_at,location,publish_at,published_at,created_by)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $8::timestamptz<=now() THEN now() END,$9)
-       RETURNING id,kind,title,body,room_id AS "roomId",starts_at AS "startsAt",location,publish_at AS "publishAt",published_at AS "publishedAt"\`,
+       RETURNING id,kind,title,body,room_id AS "roomId",starts_at AS "startsAt",location,publish_at AS "publishAt",published_at AS "publishedAt"`,
       [b.kind, b.title, b.body, b.roomId ?? null, b.imageId ?? null, b.startsAt ?? null, b.location, publishAt, me.id])).rows[0];
-    await audit(me.id, \`community.\${b.kind}.create\`, created.id);
+    await audit(me.id, `community.${b.kind}.create`, created.id);
     if (created.publishedAt) hub.broadcast('community.updated', {});
     return created;
   });
@@ -249,11 +249,11 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
       roomId: uuid.nullable().optional(),
     }).strict(), req.body);
     const changed = (await db.query(
-      \`UPDATE community_posts SET
+      `UPDATE community_posts SET
          title=coalesce($2,title),body=coalesce($3,body),starts_at=coalesce($4,starts_at),
          location=coalesce($5,location),publish_at=coalesce($6,publish_at),
          room_id=CASE WHEN $7::boolean THEN $8::uuid ELSE room_id END,updated_at=now()
-       WHERE id=$1 AND cancelled_at IS NULL RETURNING id,kind\`,
+       WHERE id=$1 AND cancelled_at IS NULL RETURNING id,kind`,
       [postId, b.title ?? null, b.body ?? null, b.startsAt ?? null, b.location ?? null, b.publishAt ?? null,
         b.roomId !== undefined, b.roomId ?? null])).rows[0];
     if (!changed) fail(404, 'Publication introuvable.');
@@ -266,7 +266,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     const me = await staff(req, reply, 'manage_rooms');
     const postId = id(req);
     const changed = await db.query(
-      \`UPDATE community_posts SET cancelled_at=now(),updated_at=now() WHERE id=$1 AND cancelled_at IS NULL\`, [postId]);
+      `UPDATE community_posts SET cancelled_at=now(),updated_at=now() WHERE id=$1 AND cancelled_at IS NULL`, [postId]);
     if (!changed.rowCount) fail(404, 'Publication introuvable.');
     await audit(me.id, 'community.post.cancel', postId);
     hub.broadcast('community.updated', {});
@@ -276,7 +276,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/api/community', async (req, reply) => {
     const me = await ctx.auth(req, reply);
     const posts = (await db.query(
-      \`SELECT p.id,p.kind,p.title,p.body,p.room_id AS "roomId",p.image_attachment_id AS "imageId",
+      `SELECT p.id,p.kind,p.title,p.body,p.room_id AS "roomId",p.image_attachment_id AS "imageId",
               p.starts_at AS "startsAt",p.location,p.publish_at AS "publishAt",p.published_at AS "publishedAt",
               p.created_at AS "createdAt",u.nickname AS author,
               (SELECT count(*)::int FROM event_rsvps r WHERE r.post_id=p.id AND r.status='going') AS going,
@@ -285,16 +285,16 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
          FROM community_posts p LEFT JOIN users u ON u.id=p.created_by
         WHERE p.published_at IS NOT NULL AND p.approval_status='approved' AND p.cancelled_at IS NULL
         ORDER BY CASE WHEN p.kind='event' THEN 0 ELSE 1 END, p.starts_at ASC NULLS LAST, p.published_at DESC
-        LIMIT 100\`, [me.id])).rows;
+        LIMIT 100`, [me.id])).rows;
     const news = (await db.query(
-      \`SELECT n.id,n.title,n.summary,n.url,n.category,n.published_at AS "publishedAt",
+      `SELECT n.id,n.title,n.summary,n.url,n.category,n.published_at AS "publishedAt",
               s.name AS source,s.id AS "sourceId"
          FROM news_items n JOIN news_sources s ON s.id=n.source_id
-        WHERE s.enabled=true ORDER BY n.published_at DESC NULLS LAST,n.fetched_at DESC LIMIT 100\`,
+        WHERE s.enabled=true ORDER BY n.published_at DESC NULLS LAST,n.fetched_at DESC LIMIT 100`,
     )).rows;
     const sources = (await db.query(
-      \`SELECT id,name,category,enabled,last_synced_at AS "lastSyncedAt"
-         FROM news_sources ORDER BY category,name\`,
+      `SELECT id,name,category,enabled,last_synced_at AS "lastSyncedAt"
+         FROM news_sources ORDER BY category,name`,
     )).rows;
     return { posts, news, sources };
   });
@@ -304,12 +304,12 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     const postId = id(req);
     const b = parse(z.object({ status: z.enum(['going', 'interested']).nullable() }).strict(), req.body);
     const post = (await db.query(
-      \`SELECT id FROM community_posts WHERE id=$1 AND kind='event' AND published_at IS NOT NULL AND cancelled_at IS NULL\`, [postId])).rows[0];
+      `SELECT id FROM community_posts WHERE id=$1 AND kind='event' AND published_at IS NOT NULL AND cancelled_at IS NULL`, [postId])).rows[0];
     if (!post) fail(404, 'Événement introuvable.');
     if (b.status) {
       await db.query(
-        \`INSERT INTO event_rsvps(post_id,user_id,status) VALUES($1,$2,$3)
-         ON CONFLICT(post_id,user_id) DO UPDATE SET status=$3,updated_at=now()\`, [postId, me.id, b.status]);
+        `INSERT INTO event_rsvps(post_id,user_id,status) VALUES($1,$2,$3)
+         ON CONFLICT(post_id,user_id) DO UPDATE SET status=$3,updated_at=now()`, [postId, me.id, b.status]);
     } else {
       await db.query('DELETE FROM event_rsvps WHERE post_id=$1 AND user_id=$2', [postId, me.id]);
     }
@@ -320,8 +320,8 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/api/admin/news-sources', async (req, reply) => {
     await staff(req, reply, 'manage_rooms');
     return (await db.query(
-      \`SELECT id,name,category,enabled,last_synced_at AS "lastSyncedAt",last_error_at AS "lastErrorAt"
-         FROM news_sources ORDER BY category,name\`,
+      `SELECT id,name,category,enabled,last_synced_at AS "lastSyncedAt",last_error_at AS "lastErrorAt"
+         FROM news_sources ORDER BY category,name`,
     )).rows;
   });
 
@@ -344,7 +344,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
           signal: AbortSignal.timeout(7000),
           redirect: 'error',
         });
-        if (!response.ok) throw new Error(\`RSS HTTP \${response.status}\`);
+        if (!response.ok) throw new Error(`RSS HTTP ${response.status}`);
         const xml = await response.text();
         if (xml.length > 1_500_000) throw new Error('RSS trop volumineux.');
         const blocks = [...xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/gi)].slice(0, 30).map((m) => m[0]);
@@ -359,10 +359,10 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
           if (link.protocol !== 'https:' || !(link.hostname === source.allowed_host || link.hostname.endsWith('.' + source.allowed_host))) continue;
           const summary = rawSummary.slice(0, 1500);
           await db.query(
-            \`INSERT INTO news_items(source_id,url,title,summary,category,published_at)
+            `INSERT INTO news_items(source_id,url,title,summary,category,published_at)
              VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(url) DO UPDATE
              SET title=EXCLUDED.title,summary=EXCLUDED.summary,category=EXCLUDED.category,
-                 published_at=coalesce(EXCLUDED.published_at,news_items.published_at),fetched_at=now()\`,
+                 published_at=coalesce(EXCLUDED.published_at,news_items.published_at),fetched_at=now()`,
             [source.id, link.toString(), title, summary, source.category, Number.isFinite(date) ? new Date(date).toISOString() : null],
           );
         }
@@ -371,7 +371,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
         await db.query('UPDATE news_sources SET last_error_at=now() WHERE id=$1', [source.id]).catch(() => {});
       }
     }));
-    await db.query(\`DELETE FROM news_items WHERE fetched_at<now()-interval '45 days'\`).catch(() => {});
+    await db.query(`DELETE FROM news_items WHERE fetched_at<now()-interval '45 days'`).catch(() => {});
     hub.broadcast('community.updated', {});
   }
 
@@ -379,9 +379,9 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
   let publishTimer: ReturnType<typeof setInterval> | undefined;
   const publishDue = async () => {
     const due = await db.query(
-      \`UPDATE community_posts SET published_at=now(),updated_at=now()
+      `UPDATE community_posts SET published_at=now(),updated_at=now()
         WHERE published_at IS NULL AND approval_status='approved' AND publish_at<=now() AND cancelled_at IS NULL
-        RETURNING id,kind\`,
+        RETURNING id,kind`,
     );
     if (due.rowCount) hub.broadcast('community.updated', { posts: due.rows });
   };
