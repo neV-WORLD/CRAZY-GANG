@@ -59,8 +59,11 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     const h = await hashSecret(b.secret);
     const userId = await tx(db, async (c) => {
       const i = (await c.query(
-        'UPDATE invitations SET used_at=now() WHERE token_hash=$1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now()
-          AND (target_nickname_key IS NULL OR target_nickname_key=$2) RETURNING id,target_user_id,target_nickname_key', [sha(b.token), b.nickname ? nickKey(b.nickname) : null])).rows[0];
+        `UPDATE invitations SET used_at=now()
+          WHERE token_hash=$1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now()
+            AND (target_nickname_key IS NULL OR target_nickname_key=$2)
+          RETURNING id,target_user_id,target_nickname_key`,
+        [sha(b.token), b.nickname ? nickKey(b.nickname) : null])).rows[0];
       if (!i) fail(404, 'Invitation invalide, expirée ou déjà utilisée.');
       let id: string = i.target_user_id;
       if (id) {
