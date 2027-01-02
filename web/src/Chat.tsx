@@ -263,6 +263,8 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const publicRooms = boot.rooms.filter((r) => r.kind !== 'dm');
   const orderedRooms = publicRooms.filter((r) => !r.parentId).flatMap((parent) => [parent, ...publicRooms.filter((child) => child.parentId === parent.id)]);
   const activeBackgroundId = room?.backgroundId || boot.appearance?.globalBackgroundId || null;
+  const activeBackgroundPosition = room?.backgroundId ? room.backgroundPosition || 'center' : boot.appearance?.globalBackgroundPosition || 'center';
+  const activeBackgroundSize = room?.backgroundId ? room.backgroundSize || 'cover' : boot.appearance?.globalBackgroundSize || 'cover';
   const unreadTotal = boot.rooms.reduce((n, r) => n + r.unread, 0);
   const peers = room?.kind === 'dm' ? boot.members.filter((m) => m.id === me.id || m.id === room.peer) : boot.members;
   const infoMessage = messages.find((m) => m.id === info);
@@ -332,7 +334,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
             )}
           </header>
         {(!connected || !networkOnline) && <div className="offline" role="status">{networkOnline ? 'Reconnexion au serveur…' : 'Hors ligne : le contenu chargé reste consultable et ton brouillon sera envoyé au retour du réseau.'}</div>}
-        <div className="feed scroll" style={activeBackgroundId ? { backgroundImage: `linear-gradient(rgba(8,12,20,.70),rgba(8,12,20,.76)),url('/api/files/${activeBackgroundId}')`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} onScroll={(e) => { const el = e.currentTarget; const at = el.scrollHeight - el.scrollTop - el.clientHeight < 80; if (at !== stick.current) { stick.current = at; if (at) setSeen((n) => n + 1); } }}>
+        <div className="feed scroll" style={activeBackgroundId ? { backgroundImage: `linear-gradient(rgba(8,12,20,.70),rgba(8,12,20,.76)),url('/api/files/${activeBackgroundId}')`, backgroundSize: activeBackgroundSize, backgroundPosition: activeBackgroundPosition } : undefined} onScroll={(e) => { const el = e.currentTarget; const at = el.scrollHeight - el.scrollTop - el.clientHeight < 80; if (at !== stick.current) { stick.current = at; if (at) setSeen((n) => n + 1); } }}>
           {more && <button className="link" onClick={older}>Charger les messages précédents</button>}
           {loading && <div className="skeleton" aria-label="Chargement des messages"><i /><i /><i /></div>}
           {loadError && <p className="empty">{loadError} <button className="link" onClick={() => load(roomId)}>Réessayer</button></p>}
