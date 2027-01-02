@@ -141,7 +141,13 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   const quickBar = a.locator('article', { hasText: 'Enfin !' }).getByRole('group', { name: 'Réactions rapides' });
   await expect(quickBar).toBeVisible();
   await quickBar.getByRole('button', { name: 'Réagir 😂' }).click();
+  await expect(a.locator('.reaction-celebration')).toContainText('C’est toi !');
+  await expect(a.locator('.reaction-celebration')).toContainText('TU AS RÉAGI');
+  await expect(b.locator('.reaction-celebration')).toContainText('BOSS A RÉAGI');
+  await expect(b.locator('.reaction-celebration')).toContainText('Boss a réagi à un message.');
   await expect(b.locator('article', { hasText: 'Enfin !' }).getByRole('button', { name: 'Ajouter 😂' })).toBeVisible();
+  await a.locator('.reaction-celebration').getByRole('button', { name: 'Fermer la réaction' }).click();
+  await b.locator('.reaction-celebration').getByRole('button', { name: 'Fermer la réaction' }).click();
 
   await b.getByRole('button', { name: 'Emojis et stickers' }).click();
   // Sélecteur complet : recherche en français, drapeau, insertion dans le message.
