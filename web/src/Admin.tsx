@@ -102,7 +102,7 @@ export default function Admin({ me, onClose }: { me: Me; onClose: () => void }) 
 
         <nav className="admin-nav" aria-label="Sections administration">
           {SECTIONS.map((s, i) => (
-            <button key={s.id} type="button" className={tab === s.id ? 'admin-nav-item on' : 'admin-nav-item'} aria-pressed={tab === s.id} onClick={() => setTab(s.id)}>
+            <button key={s.id} type="button" className={tab === s.id ? 'admin-nav-item on' : 'admin-nav-item'} aria-label={s.id} title={s.hint} aria-pressed={tab === s.id} onClick={() => setTab(s.id)}>
               <span className="admin-nav-icon">{s.icon}</span>
               <span className="admin-nav-copy"><b>{s.id}</b><small>{s.hint}</small></span>
               <span className="admin-nav-index">0{i + 1}</span>
