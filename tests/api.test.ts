@@ -368,6 +368,10 @@ describe('expérience communautaire', () => {
     expect(approved.status).toBe(200);
     const token = String(approved.body.path).split('=')[1];
     expect(token).toBeTruthy();
+    const checked = await visitor.req('/api/invite/check', 'POST', { token });
+    expect(checked.status).toBe(200);
+    expect(checked.body.nickname).toBe('VisiteurTest');
+    expect((await visitor.req('/api/invite/accept', 'POST', { token, nickname: 'AutreVisiteur', secret: 'secret-autre-visiteur' })).status).toBe(404);
     expect((await visitor.req('/api/invite/accept', 'POST', { token, nickname: 'VisiteurTest', secret: 'secret-visiteur-test' })).status).toBe(200);
     expect((await new User().req('/api/invite/accept', 'POST', { token, nickname: 'AutreVisiteur', secret: 'secret-autre-visiteur' })).status).toBe(404);
   });
