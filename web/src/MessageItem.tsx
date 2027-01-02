@@ -8,7 +8,7 @@ import type { Attachment, Boot, Me, Message, Member } from './types';
 const EmojiPicker = lazy(() => import('./EmojiPicker'));
 
 function escapeMention(value: string) {
-  return value.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
+  const special = new Set(['\\', '.', '^', '$', '*', '+', '?', '(', ')', '[', ']', '{', '}', '|']);
 }
 function rich(text: string, nick: string, members: Member[]): ReactNode[] {
   const names = [...new Set(members.map((m) => m.nickname))].sort((a, b) => b.length - a.length);
