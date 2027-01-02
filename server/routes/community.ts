@@ -19,7 +19,7 @@ function decodeXml(value: string) {
     .replace(/\s+/g, ' ').trim();
 }
 function xmlField(block: string, tag: string) {
-  const re = new RegExp(`<${tag}(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/${tag}>`, 'i');
+  const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i');
   const match = block.match(re);
   return match ? decodeXml(match[1]) : '';
 }
