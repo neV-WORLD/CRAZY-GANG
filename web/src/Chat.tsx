@@ -349,7 +349,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
               fresh={fresh.includes(m.id)} focused={focus === m.id} onInfo={() => setInfo(m.id)} isDm={room?.kind === 'dm'} onReply={() => setReply(m)} onDm={() => dm(m.user_id)} onProfile={() => setProfileId(m.user_id)}
               onChange={(x) => setMessages((l) => merge(l, x))} onError={fail} />
           ))}
-          {pending.filter((o) => o.roomId === roomId).map((o) => (
+          {pending.filter((o) => o.roomId === roomId && !messages.some((m) => m.client_id === o.clientId)).map((o) => (
             <div key={o.clientId} className="msg mine pending">
               <div className="bubble"><p>{o.body || (o.sticker ? 'Sticker' : 'Pièce jointe')}</p>
                 {o.error ? <p className="error">{o.error} <button className="link" onClick={() => save(queue.current.filter((x) => x.clientId !== o.clientId))}>Retirer</button></p> : <small><Clock3 /> envoi en attente…</small>}
