@@ -67,8 +67,9 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await b.getByRole('textbox', { name: 'Message' }).fill('Je prépare un message');
   await expect(a.locator('.typing')).toContainText('Kira est en train d’écrire');
   await expect(a.locator('.typing .dots i')).toHaveCount(3);
-  await b.getByRole('textbox', { name: 'Message' }).fill('');
-  await expect(a.locator('.typing')).toBeEmpty({ timeout: 6000 });
+  await send(b, 'Je suis là');
+  await expect(a.locator('article', { hasText: 'Je suis là' })).toBeVisible();
+  await expect(a.locator('.typing')).toBeEmpty();
 
   await send(a, 'Bienvenue dans le gang @Kira');
   // Reçu (connectée mais sur l'accueil), puis lu seulement une fois la conversation affichée.
