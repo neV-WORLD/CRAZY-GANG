@@ -15,6 +15,7 @@ export function loadConfig(env = process.env) {
 
   return {
     databaseUrl: env.DATABASE_URL,
+    migrationUrl: env.MIGRATION_DATABASE_URL || '',
     databaseCa: env.DATABASE_CA_CERT || '',
     databaseSsl: env.DATABASE_SSL !== 'off',
     port: num(env.PORT, 3000),

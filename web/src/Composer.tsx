@@ -45,7 +45,7 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
 
   function run(job: Job) {
     patch(job.key, { error: undefined });
-    upload(job.blob, job.name, { roomId, voice: job.voice }, (p) => patch(job.key, { progress: p }), job.abort.signal)
+    upload(job.blob, job.name, { roomId, voice: job.voice }, (p) => patch(job.key, { progress: Math.min(p, 0.99) }), job.abort.signal) // 100 % seulement après validation serveur
       .then((done) => patch(job.key, { done, progress: 1 }))
       .catch((e) => (job.abort.signal.aborted ? null : patch(job.key, { error: e.message })));
   }

@@ -16,6 +16,8 @@ services:
         sync: false
       - key: DATABASE_SSL
         value: "on"
+      - key: MIGRATION_DATABASE_URL
+        sync: false
       - key: OWNER_SETUP_TOKEN
         generateValue: true
       - key: APP_ORIGIN
@@ -34,3 +36,9 @@ services:
         value: "4000000000"
       - key: MAX_FILE_BYTES
         value: "1000000000"
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false

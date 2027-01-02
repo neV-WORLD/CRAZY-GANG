@@ -5,21 +5,21 @@ import MessageItem from './MessageItem';
 import Composer, { type Outgoing } from './Composer';
 import Settings from './Settings';
 import Admin from './Admin';
-import type { Boot, Me, Message, Room } from './types';
+import type { Activity, Boot, Me, Message, Room } from './types';
+import { play, unlockSound } from './sound';
+import { ActivityPage, Details, Explore, Home, MessageInfo } from './pages';
 
 const merge = (list: Message[], m: Message) => {
   const i = list.findIndex((x) => x.id === m.id);
-  if (i >= 0) return list.map((x) => (x.id === m.id ? m : x));
-  return [...list, m].sort((a, b) => a.seq - b.seq);
+  if (i < 0) return [...list, m].sort((a, b) => a.seq - b.seq);
+  const old = list[i].receipts, next = m.receipts;
+  // Les accusés ne reculent jamais, quel que soit l'ordre d'arrivée des réponses.
+  const receipts = old && next ? { total: next.total, delivered: Math.max(old.delivered, next.delivered), read: Math.max(old.read, next.read) } : next || old;
+  return list.map((x) => (x.id === m.id ? { ...m, receipts } : x));
 };
-let audio: AudioContext | undefined;
-function beep() {
-  try {
-    audio ||= new AudioContext();
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = 880; g.gain.value = 0.04; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.08);
-  } catch { /* son indisponible */ }
-}
+type Section = 'home' | 'messages' | 'explore' | 'activity';
+const NAV: [Section, string, string][] = [['home', '🏠', 'Accueil'], ['messages', '💬', 'Messages'], ['explore', '🧭', 'Explorer'], ['activity', '🔔', 'Activités']];
+const narrow = () => matchMedia('(max-width:760px)').matches;
 
 export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => void; onLogout: () => void }) {
   const [boot, setBoot] = useState<Boot>();
@@ -30,8 +30,17 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const [online, setOnline] = useState<string[]>([]);
   const [connected, setConnected] = useState(false);
   const [typing, setTyping] = useState<Record<string, number>>({});
-  const [reads, setReads] = useState<Record<string, number>>({});
-  const [view, setView] = useState<'' | 'menu' | 'settings' | 'admin' | 'search' | 'pinned' | 'install'>('');
+  const [section, setSection] = useState<Section>('home');
+  const [conversation, setConversation] = useState(false);
+  const [activity, setActivity] = useState<Activity[] | null>(null);
+  const [unreadActivity, setUnreadActivity] = useState(0);
+  const [info, setInfo] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [focus, setFocus] = useState('');
+  const [fresh, setFresh] = useState<string[]>([]);
+  const [seen, setSeen] = useState(0);
+  const [view, setView] = useState<'' | 'settings' | 'admin' | 'search' | 'pinned' | 'install' | 'details'>('');
   const [reply, setReply] = useState<Message | null>(null);
   const [toast, setToast] = useState('');
   const current = useRef('');
@@ -46,22 +55,33 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
     else notice((e as Error).message);
   }, [notice, onLogout]);
 
+  const meRef = useRef(me); meRef.current = me;
+  const onScreen = useRef(false);
+  const loadActivity = useCallback(() => api<{ items: Activity[]; unread: number }>('/notifications').then((n) => { setActivity(n.items); setUnreadActivity(n.unread); }).catch(() => setActivity((a) => a || [])), []);
+
+  /** from : numéro du message à montrer (recherche, activité, notification). */
+  const load = useCallback(async (id: string, from?: number) => {
+    current.current = id; stick.current = !from;
+    setRoomId(id); setMessages([]); setReply(null); setTyping({}); setFocus(''); setLoading(true); setLoadError('');
+    try {
+      const p = await api(`/rooms/${id}/messages${from ? `?from=${from}` : ''}`);
+      if (current.current !== id) return;
+      setMessages(p.messages); setMore(p.more);
+      const target = from && p.messages.find((m: Message) => m.seq === from);
+      if (target) { setFocus(target.id); requestAnimationFrame(() => document.getElementById(`m-${target.id}`)?.scrollIntoView({ block: 'center' })); }
+    } catch (e) { setLoadError((e as Error).message); fail(e); }
+    finally { if (current.current === id) setLoading(false); }
+  }, [fail]);
+  const open = useCallback((id: string, from?: number) => {
+    setSection('messages'); setConversation(true); setView('');
+    if (id !== current.current || from) void load(id, from);
+  }, [load]);
+
   const refresh = useCallback(async () => {
     const b = await api<Boot>('/bootstrap');
     bootRef.current = b; setBoot(b); setOnline(b.online);
-    if (!b.rooms.some((r) => r.id === current.current)) open(b.rooms[0].id);
-  }, []); // eslint-disable-line
-
-  const open = useCallback(async (id: string) => {
-    current.current = id; stick.current = true;
-    setRoomId(id); setMessages([]); setReply(null); setView(''); setReads({}); setTyping({});
-    try {
-      const [p, r] = await Promise.all([api(`/rooms/${id}/messages`), api(`/rooms/${id}/reads`)]);
-      if (current.current !== id) return;
-      setMessages(p.messages); setMore(p.more);
-      setReads(Object.fromEntries(r.map((x: any) => [x.userId, x.seq])));
-    } catch (e) { fail(e); }
-  }, [fail]);
+    if (!b.rooms.some((r) => r.id === current.current)) void load(b.rooms[0].id);
+  }, [load]);
 
   // File d'envoi : conservée localement, identifiant client unique, donc aucun doublon à la reprise.
   const queue = useRef(pending);
@@ -107,15 +127,24 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         else if (type === 'room.updated') refresh().catch(fail);
         else if (type === 'permission.updated') { reload(); refresh().catch(fail); }
         else if (type === 'member.typing') { if (data.roomId === current.current) setTyping((t) => ({ ...t, [data.userId]: Date.now() })); }
-        else if (type === 'message.acknowledged') { if (data.roomId === current.current) setReads((r) => ({ ...r, [data.userId]: data.seq })); }
+        else if (type === 'message.receipts') {
+          if (data.roomId === current.current) setMessages((l) => l.map((m) => { const r = data.items.find((x: any) => x.id === m.id); return r ? merge([m], { ...m, receipts: r })[0] : m; }));
+        } else if (type === 'notification.changed') void loadActivity();
+        else if (type === 'notification.new') { void loadActivity(); if (data.kind === 'reaction') play('activity', meRef.current.prefs); }
         else if (type === 'message.created') {
-          if (here) { setMessages((l) => merge(l, data)); setTyping((t) => ({ ...t, [data.user_id]: 0 })); }
-          if (data.user_id !== me.id) {
-            const muted = bootRef.current?.blocks.some((b) => b.id === data.user_id);
-            if (!muted && me.prefs.sound !== false) beep();
-            if (!muted && !here && me.prefs.notify !== false) notice(`Nouveau message de ${bootRef.current?.members.find((m) => m.id === data.user_id)?.nickname || 'un membre'}`);
-            if (!here) refresh().catch(fail);
-          }
+          const mine = data.user_id === me.id, visible = here && onScreen.current && !document.hidden;
+          if (here) { setMessages((l) => merge(l, data)); setTyping((t) => ({ ...t, [data.user_id]: 0 })); setFresh((f) => [...f.slice(-30), data.id]); }
+          setBoot((b) => b && { ...b, rooms: b.rooms.map((r) => (r.id !== data.room_id ? r : { ...r, unread: r.unread + (mine || visible ? 0 : 1), last: { body: data.body.slice(0, 60), at: data.created_at, userId: data.user_id } })) });
+          const room = bootRef.current?.rooms.find((r) => r.id === data.room_id);
+          if (!room) refresh().catch(fail);
+          if (mine) return;
+          ws.send(JSON.stringify({ type: 'delivered', roomId: data.room_id }));
+          const p = meRef.current.prefs;
+          const forMe = data.quote?.userId === me.id || data.body.toLowerCase().includes('@' + meRef.current.nickname.toLowerCase());
+          const level = room?.level || 'all';
+          if (bootRef.current?.blocks.some((b) => b.id === data.user_id) || level === 'none' || (level === 'mentions' && !forMe)) return;
+          if (!visible || p.soundOpenRoom) play(forMe ? 'mention' : room?.kind === 'dm' ? 'dm' : 'room', p);
+          if (!visible && p.notify !== false && !p.dnd) notice(`Nouveau message de ${bootRef.current?.members.find((m) => m.id === data.user_id)?.nickname || 'un membre'}`);
         } else if (here && (type === 'message.updated' || type === 'message.deleted' || type.startsWith('reaction.'))) setMessages((l) => (l.some((x) => x.id === data.id) ? merge(l, data) : l));
       };
       ws.onclose = (e) => {
@@ -125,25 +154,34 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         timer = window.setTimeout(connect, delay); delay = Math.min(delay * 2, 15000);
       };
     };
-    refresh().catch(fail);
+    const link = new URLSearchParams(location.search);
+    const fromPush = (e: MessageEvent) => { if (e.data?.type === 'open' && e.data.roomId) open(e.data.roomId); };
+    navigator.serviceWorker?.addEventListener('message', fromPush);
+    refresh().then(() => { const r = link.get('room'); if (r && bootRef.current?.rooms.some((x) => x.id === r)) { history.replaceState(null, '', '/'); open(r); } }).catch(fail);
+    loadActivity();
     connect();
+    addEventListener('pointerdown', unlockSound);
+    const look = () => setSeen((n) => n + 1);
+    document.addEventListener('visibilitychange', look);
     const tick = window.setInterval(() => setTyping((t) => ({ ...t })), 2000);
     const back = () => flush();
     addEventListener('online', back);
-    return () => { closed = true; clearTimeout(timer); clearInterval(tick); removeEventListener('online', back); socket.current?.close(); };
+    return () => { navigator.serviceWorker?.removeEventListener('message', fromPush); removeEventListener('pointerdown', unlockSound); document.removeEventListener('visibilitychange', look); closed = true; clearTimeout(timer); clearInterval(tick); removeEventListener('online', back); socket.current?.close(); };
   }, []); // eslint-disable-line
 
-  useEffect(() => { if (stick.current) bottom.current?.scrollIntoView(); }, [messages, pending]);
+  useEffect(() => { if (stick.current) bottom.current?.scrollIntoView({ block: 'end' }); }, [messages, pending, conversation, section]);
   const lastSeq = messages.length ? messages[messages.length - 1].seq : 0;
+  // « Lu » seulement si la conversation est réellement affichée : bonne page, au premier plan, en bas, sans fenêtre par-dessus.
+  onScreen.current = section === 'messages' && (conversation || !narrow()) && !view && !info && stick.current;
   useEffect(() => {
-    if (!roomId || !lastSeq || document.hidden) return;
+    if (!roomId || !lastSeq || !onScreen.current || document.hidden || messages.at(-1)?.room_id !== roomId) return;
     api(`/rooms/${roomId}/read`, 'POST', { seq: lastSeq }).then(() => setBoot((b) => b && { ...b, rooms: b.rooms.map((r) => (r.id === roomId ? { ...r, unread: 0 } : r)) })).catch(() => {});
-  }, [roomId, lastSeq]);
+  }, [roomId, lastSeq, section, conversation, view, info, seen]); // eslint-disable-line
 
   if (!boot) return <div className="boot"><img src="/logo.svg" alt="" width="120" height="120" /><p>Connexion au QG…</p></div>;
   const member = (id?: string | null) => boot.members.find((m) => m.id === id);
   const room = boot.rooms.find((r) => r.id === roomId);
-  const title = (r?: Room) => (r?.kind === 'dm' ? member(r.peer)?.nickname || 'Ancien membre' : r?.name || '');
+  const title = (r?: Room): string => (r?.kind === 'dm' ? member(r.peer)?.nickname || 'Ancien membre' : r?.name || '');
   const hidden = new Set(boot.blocks.map((b) => b.id));
   const writing = Object.entries(typing).filter(([u, at]) => Date.now() - at < 4000 && !hidden.has(u)).map(([u]) => member(u)?.nickname).filter(Boolean);
   const dm = async (id: string) => { try { const { roomId: r } = await api(`/dm/${id}`, 'POST', {}); await refresh(); open(r); } catch (e) { fail(e); } };
@@ -161,47 +199,55 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
       {r.unread > 0 && <span className="badge">{r.unread}</span>}
     </button>
   );
+  const unreadTotal = boot.rooms.reduce((n, r) => n + r.unread, 0);
+  const peers = room?.kind === 'dm' ? boot.members.filter((m) => m.id === me.id || m.id === room.peer) : boot.members;
+  const infoMessage = messages.find((m) => m.id === info);
+  const go = (s: Section) => { setSection(s); setView(''); if (s === 'messages') setConversation(false); if (s === 'activity' || s === 'home') loadActivity(); };
+  const badge = (s: Section) => { const n = s === 'messages' ? unreadTotal : s === 'activity' ? unreadActivity : 0; return n > 0 && <span key={n} className="badge">{n > 99 ? '99+' : n}</span>; };
   return (
-    <div className={'app' + (view === 'menu' ? ' menu-open' : '')}>
-      <aside>
-        <div className="brand"><img src="/logo.svg" alt="" width="36" height="36" /><b><span>CRAZY</span> <em>GANG</em></b></div>
-        <nav className="scroll">
-          <h3>Salons</h3>{boot.rooms.filter((r) => r.kind !== 'dm').map(roomRow)}
-          {boot.rooms.some((r) => r.kind === 'dm') && <h3>Messages privés</h3>}{boot.rooms.filter((r) => r.kind === 'dm').map(roomRow)}
-          <h3>Membres · {boot.members.length}</h3>
-          {boot.members.filter((m) => m.id !== me.id).map((m) => (
-            <button key={m.id} className="row" onClick={() => dm(m.id)} aria-label={`Message privé à ${m.nickname}`}>
-              <Avatar m={m} online={online.includes(m.id)} size={30} /><span className="grow"><b>{m.nickname}</b>{m.status && <small>{m.status}</small>}</span>
-            </button>
-          ))}
-        </nav>
-        <footer>
-          <button onClick={() => setView('settings')}>⚙️ Profil</button>
-          {me.role !== 'member' && <button onClick={() => setView('admin')}>🛡️ Admin</button>}
-          <button onClick={() => setView('install')}>📲 Installer</button>
-        </footer>
-      </aside>
-      <div className="shade" onClick={() => setView('')} />
-      <main className="chat">
-        <header>
-          <button className="burger" onClick={() => setView('menu')} aria-label="Ouvrir le menu">☰{boot.rooms.some((r) => r.id !== roomId && r.unread > 0) && <i />}</button>
-          <div className="grow"><h1>{room?.kind !== 'dm' && room?.emoji} {title(room)}</h1><small>{room?.kind === 'dm' ? (online.includes(room.peer || '') ? 'en ligne' : 'hors ligne') : `${boot.members.length} membres · ${online.length} en ligne`}</small></div>
-          <button onClick={() => setView('search')} aria-label="Rechercher">🔍</button>
-          <button onClick={() => setView('pinned')} aria-label="Messages épinglés">📌</button>
-          {room?.kind === 'dm' && room.peer && (
-            <select aria-label="Sourdine ou blocage" value={boot.blocks.find((b) => b.id === room.peer)?.kind || ''}
-              onChange={(e) => api(`/blocks/${room.peer}`, 'PUT', { kind: e.target.value || null }).then(refresh).catch(fail)}>
-              <option value="">Normal</option><option value="mute">Sourdine</option><option value="block">Bloqué</option>
-            </select>
-          )}
-        </header>
+    <div className={'app' + (section === 'messages' && conversation ? ' talking' : '')}>
+      <nav className="rail" aria-label="Navigation principale">
+        <img className="logo" src="/logo.svg" alt="CRAZY GANG" width="42" height="42" />
+        {NAV.map(([k, icon, label]) => <button key={k} className={section === k ? 'on' : ''} aria-current={section === k ? 'page' : undefined} onClick={() => go(k)}><span aria-hidden="true">{icon}</span><small>{label}</small>{badge(k)}</button>)}
+        <button className="push" onClick={() => setView('settings')}><span aria-hidden="true">👤</span><small>Profil</small></button>
+        {me.role !== 'member' && <button className="extra" onClick={() => setView('admin')}><span aria-hidden="true">🛡️</span><small>Admin</small></button>}
+        <button className="extra" onClick={() => setView('install')}><span aria-hidden="true">📲</span><small>Installer</small></button>
+      </nav>
+      {!connected && section !== 'messages' && <div className="offline top" role="status">{navigator.onLine ? 'Reconnexion au serveur…' : 'Hors ligne'}</div>}
+      {section === 'home' && <Home me={me} boot={boot} online={online} activity={activity || []} title={title} open={open} go={go} invite={() => setView('admin')} />}
+      {section === 'activity' && <ActivityPage items={activity} unread={unreadActivity} boot={boot} title={title} open={open} />}
+      {section === 'explore' && <Explore me={me} boot={boot} online={online} title={title} open={open} dm={dm} />}
+      {section === 'messages' && <>
+        <aside className="list">
+          <div className="pagehead"><h1>Messages</h1>{(me.role !== 'member') && <button className="mobile-only" onClick={() => setView('admin')} aria-label="Admin">🛡️</button>}</div>
+          <div className="scroll">
+            <h3>Salons</h3>{boot.rooms.filter((r) => r.kind !== 'dm').map(roomRow)}
+            <h3>Messages privés</h3>{boot.rooms.filter((r) => r.kind === 'dm').map(roomRow)}
+            {!boot.rooms.some((r) => r.kind === 'dm') && <p className="empty">Choisis un membre dans Explorer pour lui écrire.</p>}
+          </div>
+        </aside>
+        <main className="chat">
+          <header>
+            <button className="back" onClick={() => setConversation(false)} aria-label="Retour aux conversations">←{unreadTotal > 0 && <i />}</button>
+            <div className="grow"><h1>{room?.kind !== 'dm' && room?.emoji} {title(room)}</h1><small>{room?.kind === 'dm' ? (online.includes(room.peer || '') ? 'en ligne' : 'hors ligne') : `${boot.members.length} membres · ${online.length} en ligne`}</small></div>
+            <button onClick={() => setView('search')} aria-label="Rechercher">🔍</button>
+            <button onClick={() => setView('details')} aria-label="Détails de la conversation">ℹ️</button>
+            {room?.kind === 'dm' && room.peer && (
+              <select aria-label="Sourdine ou blocage" value={boot.blocks.find((b) => b.id === room.peer)?.kind || ''}
+                onChange={(e) => api(`/blocks/${room.peer}`, 'PUT', { kind: e.target.value || null }).then(refresh).catch(fail)}>
+                <option value="">Normal</option><option value="mute">Sourdine</option><option value="block">Bloqué</option>
+              </select>
+            )}
+          </header>
         {!connected && <div className="offline" role="status">{navigator.onLine ? 'Reconnexion au serveur…' : 'Hors ligne : ton brouillon est conservé, l’envoi reprendra.'}</div>}
-        <div className="feed scroll" onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
+        <div className="feed scroll" onScroll={(e) => { const el = e.currentTarget; const at = el.scrollHeight - el.scrollTop - el.clientHeight < 80; if (at !== stick.current) { stick.current = at; if (at) setSeen((n) => n + 1); } }}>
           {more && <button className="link" onClick={older}>Charger les messages précédents</button>}
-          {!messages.length && !pending.length && <p className="muted center">Aucun message. Lance la discussion.</p>}
+          {loading && <div className="skeleton" aria-label="Chargement des messages"><i /><i /><i /></div>}
+          {loadError && <p className="empty">{loadError} <button className="link" onClick={() => load(roomId)}>Réessayer</button></p>}
+          {!loading && !loadError && !messages.length && !pending.length && <p className="empty">Aucun message. Lance la discussion.</p>}
           {messages.map((m) => (
             <MessageItem key={m.id} m={m} me={me} boot={boot} online={online.includes(m.user_id)} hidden={hidden.has(m.user_id)}
-              read={room?.kind === 'dm' && (reads[room.peer || ''] || 0) >= m.seq} isDm={room?.kind === 'dm'} onReply={() => setReply(m)} onDm={() => dm(m.user_id)}
+              fresh={fresh.includes(m.id)} focused={focus === m.id} onInfo={() => setInfo(m.id)} isDm={room?.kind === 'dm'} onReply={() => setReply(m)} onDm={() => dm(m.user_id)}
               onChange={(x) => setMessages((l) => merge(l, x))} onError={fail} />
           ))}
           {pending.filter((o) => o.roomId === roomId).map((o) => (
@@ -213,20 +259,24 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
           ))}
           <div ref={bottom} />
         </div>
-        <div className="typing" aria-live="polite">{writing.length ? `${writing.join(', ')} écrit…` : ''}</div>
+        <div className="typing" aria-live="polite">{writing.length ? <>{writing.join(', ')} écrit<span className="dots"><i /><i /><i /></span></> : ''}</div>
         {roomId && <Composer key={roomId} roomId={roomId} me={me} boot={boot} reply={reply} cancelReply={() => setReply(null)} onSend={submit} onError={fail}
           onTyping={() => socket.current?.readyState === 1 && socket.current.send(JSON.stringify({ type: 'typing', roomId }))} />}
-      </main>
+        </main>
+      </>}
       {toast && <div className="toast" role="alert">{toast}</div>}
-      {view === 'settings' && <Settings me={me} reload={() => { reload(); refresh(); }} onClose={() => setView('')} onLogout={onLogout} />}
+      {view === 'settings' && <Settings me={me} reload={() => { reload(); refresh(); }} onClose={() => setView('')} onLogout={onLogout} onInstall={() => setView('install')} />}
       {view === 'admin' && <Admin me={me} onClose={() => { setView(''); refresh(); }} />}
       {view === 'install' && <Modal title="Installer CRAZY GANG" onClose={() => setView('')}><InstallGuide /></Modal>}
-      {(view === 'search' || view === 'pinned') && <Finder key={view} roomId={roomId} pinned={view === 'pinned'} name={(id) => member(id)?.nickname || '?'} onClose={() => setView('')} />}
+      {view === 'details' && room && <Details room={room} name={title(room)} members={peers} online={online} onClose={() => setView('')} open={open} onPinned={() => setView('pinned')}
+        onLevel={(level) => api(`/rooms/${room.id}/prefs`, 'PUT', { level }).then(refresh).catch(fail)} />}
+      {infoMessage && <MessageInfo m={infoMessage} members={boot.members} onClose={() => setInfo('')} />}
+      {(view === 'search' || view === 'pinned') && <Finder key={view} roomId={roomId} pinned={view === 'pinned'} name={(id) => member(id)?.nickname || '?'} onClose={() => setView('')} onOpen={(seq) => open(roomId, seq)} />}
     </div>
   );
 }
 
-function Finder({ roomId, pinned, name, onClose }: { roomId: string; pinned: boolean; name: (id: string) => string; onClose: () => void }) {
+function Finder({ roomId, pinned, name, onClose, onOpen }: { roomId: string; pinned: boolean; name: (id: string) => string; onClose: () => void; onOpen: (seq: number) => void }) {
   const [q, setQ] = useState('');
   const [list, setList] = useState<Message[]>([]);
   useEffect(() => {
@@ -237,7 +287,7 @@ function Finder({ roomId, pinned, name, onClose }: { roomId: string; pinned: boo
   return (
     <Modal title={pinned ? 'Messages épinglés' : 'Rechercher dans ce salon'} onClose={onClose}>
       {!pinned && <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Au moins 2 caractères" aria-label="Recherche" />}
-      {list.map((m) => <div key={m.id} className="found"><b>{name(m.user_id)}</b> <small>{new Date(m.created_at).toLocaleString('fr')}</small><p>{m.body || '📎'}</p></div>)}
+      {list.map((m) => <button key={m.id} className="card" onClick={() => onOpen(m.seq)}><span className="grow"><b>{name(m.user_id)}</b> <small>{new Date(m.created_at).toLocaleString('fr')}</small><span className="preview">{m.body || '📎'}</span></span></button>)}
       {!list.length && <p className="muted">Aucun résultat.</p>}
     </Modal>
   );

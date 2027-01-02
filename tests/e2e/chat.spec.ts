@@ -8,7 +8,10 @@ async function secretFields(p: Page, secret: string) {
   await p.getByRole('button', { name: 'Valider' }).click();
 }
 const send = async (p: Page, text: string) => { await p.getByRole('textbox', { name: 'Message' }).fill(text); await p.getByRole('button', { name: 'Envoyer' }).click(); };
-const menu = (p: Page) => p.getByRole('button', { name: 'Ouvrir le menu' }).click();
+const back = (p: Page) => p.getByRole('button', { name: 'Retour aux conversations' }).click();
+const nav = (p: Page, name: string) => p.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: new RegExp(name) }).click();
+const openAdmin = async (p: Page) => { await back(p); await p.getByRole('button', { name: 'Admin', exact: true }).click(); };
+const general = (p: Page) => p.getByRole('button', { name: 'Ouvrir le Salon général' }).click();
 
 test('parcours complet à deux membres sur téléphone', async ({ browser }) => {
   const errors: string[] = [];
@@ -28,10 +31,12 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await a.getByLabel('Code de création').fill(SETUP);
   await a.getByLabel('Surnom').fill('Boss');
   await secretFields(a, 'secret-du-boss');
+  await expect(a.getByRole('heading', { name: 'Salut Boss' })).toBeVisible();
+  await general(a);
   await expect(a.getByRole('heading', { name: /Salon général/ })).toBeVisible();
 
   // Deux invitations individuelles depuis le panneau.
-  await menu(a); await a.getByRole('button', { name: /Admin/ }).click();
+  await openAdmin(a);
   const links: string[] = [];
   for (let i = 0; i < 2; i++) {
     const before = links[0] || '';
@@ -45,14 +50,31 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await b.goto(links[0]);
   await b.getByLabel('Surnom').fill('Kira');
   await secretFields(b, 'secret-de-kira');
-  await expect(b.getByRole('heading', { name: /Salon général/ })).toBeVisible();
+  await expect(b.getByRole('heading', { name: 'Salut Kira' })).toBeVisible();
 
+  await nav(a, 'Messages').catch(() => {});
+  await a.getByRole('button', { name: /Salon général/ }).click();
   await send(a, 'Bienvenue dans le gang @Kira');
-  await expect(b.getByText('Bienvenue dans le gang')).toBeVisible();
+  // Reçu (connectée mais sur l'accueil), puis lu seulement une fois la conversation affichée.
+  await expect(a.getByRole('button', { name: /✓✓ reçu/ })).toBeVisible();
+  await nav(b, 'Activités');
+  await expect(b.getByText('t’a mentionné')).toBeVisible();
+  await b.waitForTimeout(450);
+  await b.screenshot({ path: `${SHOTS}/7-activites.png` });
+  await nav(b, 'Accueil');
+  await b.waitForTimeout(5200);
+  await b.screenshot({ path: `${SHOTS}/8-accueil.png` });
+  await general(b);
+  await expect(b.locator('article', { hasText: 'Bienvenue dans le gang' })).toBeVisible();
+  await expect(a.getByRole('button', { name: /✓✓ lu/ })).toBeVisible();
+  await a.getByRole('button', { name: /✓✓ lu/ }).click();
+  await expect(a.getByRole('dialog', { name: 'Infos du message' })).toContainText('Kira');
+  await a.screenshot({ path: `${SHOTS}/9-infos.png` });
+  await a.getByRole('button', { name: 'Fermer' }).click();
   await b.getByRole('button', { name: 'Expression de l’avatar' }).click();
   await b.getByRole('button', { name: 'Expression fou rire' }).click();
   await send(b, 'Enfin ! https://example.org');
-  await expect(a.getByText('Enfin !')).toBeVisible();
+  await expect(a.locator('article', { hasText: 'Enfin !' })).toBeVisible();
   await b.getByRole('button', { name: 'Emojis et stickers' }).click();
   // Sélecteur complet : recherche en français, drapeau, insertion dans le message.
   await b.getByLabel('Chercher un emoji').fill('benin');
@@ -90,23 +112,29 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await a.screenshot({ path: `${SHOTS}/2-salon.png` });
 
   // Message privé.
-  await menu(b); await b.getByRole('button', { name: 'Message privé à Boss' }).click();
+  await back(b); await nav(b, 'Explorer');
+  await b.waitForTimeout(450);
+  await b.screenshot({ path: `${SHOTS}/10-explorer.png` });
+  await b.getByRole('button', { name: 'Message privé à Boss' }).click();
   await expect(b.getByRole('heading', { name: 'Boss' })).toBeVisible();
   await send(b, 'Entre nous seulement');
-  await menu(a); await a.getByRole('button', { name: /Entre nous seulement/ }).click();
+  await back(a); await a.getByRole('button', { name: /Entre nous seulement/ }).click();
   await expect(a.locator('article', { hasText: 'Entre nous seulement' })).toBeVisible();
-  await expect(b.getByText('✓✓ lu')).toBeVisible();
+  await expect(b.getByRole('button', { name: /✓✓ lu/ })).toBeVisible();
+  await b.getByRole('button', { name: 'Détails de la conversation' }).click();
+  await b.screenshot({ path: `${SHOTS}/11-details.png` });
+  await b.getByRole('button', { name: 'Fermer' }).click();
 
   // Coupure réseau : brouillon et file d'envoi, sans doublon à la reprise.
   await friend.c.setOffline(true);
   await send(b, 'envoyé hors ligne');
-  await expect(b.getByText('envoi en attente')).toBeVisible();
+  await expect(b.locator('.pending')).toContainText('envoi en attente');
   await friend.c.setOffline(false);
   await expect(a.locator('article', { hasText: 'envoyé hors ligne' })).toHaveCount(1, { timeout: 20000 });
   await a.screenshot({ path: `${SHOTS}/3-prive.png` });
 
   // Permission retirée par le propriétaire, appliquée chez le membre.
-  await menu(a); await a.getByRole('button', { name: /Admin/ }).click();
+  await openAdmin(a);
   await a.locator('summary', { hasText: 'Kira' }).click();
   await a.screenshot({ path: `${SHOTS}/4-admin.png` });
   await a.getByLabel('Envoyer du texte').click();
@@ -126,12 +154,19 @@ test('PWA et tailles tablette / ordinateur', async ({ page }) => {
   await page.getByLabel('Surnom').fill('Boss');
   await page.getByLabel('Secret personnel').fill('secret-du-boss');
   await page.getByRole('button', { name: 'Entrer' }).click();
+  await expect(page.getByRole('heading', { name: 'Salut Boss' })).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: `${SHOTS}/12-accueil-ordinateur.png` });
+  await general(page);
   for (const [w, h, n] of [[820, 1180, 'tablette'], [1366, 850, 'ordinateur']] as const) {
     await page.setViewportSize({ width: w, height: h });
     await expect(page.getByRole('heading', { name: /Salon général/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
     await page.screenshot({ path: `${SHOTS}/5-${n}.png` });
   }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await page.locator('.msg, .page, .chat').first().evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
   const cached = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat());
   expect(cached.some((u) => u.includes('/api/'))).toBe(false);
 });

@@ -74,6 +74,13 @@ Après fusion du correctif Neon dans main, ouvrir le service dans Render → **E
 | MAX_FILE_BYTES | 1000000000 |
 | APP_ORIGIN | https://crazy-gang.onrender.com |
 
+**Rôle de base de données.** Deux réglages sont valables :
+
+- simple : `DATABASE_URL` avec le rôle propriétaire (`neondb_owner`), sans autre variable ;
+- rôle limité : `DATABASE_URL` avec `crazy_gang_app` **et** `MIGRATION_DATABASE_URL` avec le rôle propriétaire (connexion directe, sans « pooler »).
+
+Ne passe pas au rôle limité avant qu'une version contenant la migration `002` ait démarré une fois avec le rôle propriétaire : c'est ce démarrage qui crée les droits et les politiques RLS du rôle limité. Sans eux, le rôle limité ne voit aucune donnée.
+
 OWNER_SETUP_TOKEN doit également être présent et rester secret. Le Blueprint peut le générer automatiquement ; sur un service déjà créé manuellement, vérifier sa présence dans Environment et le définir comme secret aléatoire long s'il manque. Il sert uniquement à créer le premier propriétaire et ne doit jamais être communiqué aux autres membres.
 
 Les variables VAPID_* sont facultatives ; les notifications push peuvent rester désactivées pour le premier essai.

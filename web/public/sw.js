@@ -1,5 +1,5 @@
 // Seul le squelette statique est mis en cache. Jamais /api, /ws, messages ni médias.
-const CACHE = 'cg-shell-v1';
+const CACHE = 'cg-shell-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/logo.svg', '/icons/icon-192.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
@@ -20,5 +20,10 @@ self.addEventListener('push', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil(clients.matchAll({ type: 'window' }).then((l) => (l[0] ? l[0].focus() : clients.openWindow('/'))));
+  const roomId = e.notification.data && e.notification.data.roomId;
+  e.waitUntil(clients.matchAll({ type: 'window' }).then((l) => {
+    if (!l[0]) return clients.openWindow(roomId ? '/?room=' + encodeURIComponent(roomId) : '/');
+    l[0].postMessage({ type: 'open', roomId });
+    return l[0].focus();
+  }));
 });

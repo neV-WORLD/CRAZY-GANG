@@ -14,6 +14,8 @@ import { cookieName, loadSession, type Me } from './auth.js';
 import { createHub } from './hub.js';
 import { authRoutes } from './routes/auth.js';
 import { chatRoutes } from './routes/chat.js';
+import { socialRoutes } from './routes/social.js';
+import { markDelivered } from './notify.js';
 import { mediaRoutes } from './routes/media.js';
 import { adminRoutes } from './routes/admin.js';
 import { settings } from './settings.js';
@@ -98,6 +100,8 @@ export async function buildApp(db: pg.Pool, config: Config) {
   });
   authRoutes(app, ctx);
   chatRoutes(app, ctx);
+  socialRoutes(app, ctx);
+  ctx.hub.hooks.delivered = (userId, roomId) => markDelivered(db, ctx.hub, userId, roomId);
   mediaRoutes(app, ctx);
   adminRoutes(app, ctx);
   app.get('/ws', { websocket: true }, (socket, req) => ctx.hub.connect(socket as any, req));

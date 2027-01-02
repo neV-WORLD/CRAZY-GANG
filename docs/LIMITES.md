@@ -43,4 +43,10 @@ Sur Neon Free, dépasser le quota mensuel de transfert suspend le calcul du proj
 - Pas d'aperçu enrichi des liens ; GIF envoyés comme fichiers, sans moteur de recherche intégré.
 - La vérification des fichiers porte sur leur type réel, ce n'est pas un antivirus.
 - npm audit : 2 alertes modérées (glob, via @fastify/static) déjà recensées ; à réexaminer sans imposer un retour arrière de dépendance.
+- « Reçu » signifie que le contenu est arrivé sur au moins un appareil connecté du destinataire ; il n'y a pas d'accusé quand l'application est fermée et ne reçoit qu'une notification push.
+- Les messages envoyés avant la migration 002 n'ont pas d'accusés : aucune date n'est inventée.
+- Les heures calmes sont appliquées dans l'application ; les notifications push ne respectent que « Ne pas déranger » et le réglage par salon.
+- Les sons ne jouent qu'après un premier geste sur la page (règle des navigateurs).
+- Appels audio/vidéo, live, fil social, stories, communautés, événements, messages temporaires et assistant IA : non développés.
+- Aucun outil de lint n'est configuré.
 - Mini-jeux, salons vocaux et avatars 3D animés ne sont pas réalisés dans cette bêta.
