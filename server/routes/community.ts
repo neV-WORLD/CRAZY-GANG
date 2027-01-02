@@ -312,6 +312,9 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/api/community', async (req, reply) => {
     const me = await ctx.auth(req, reply);
+    // Rattrape une publication dont l'heure est passée pendant la mise en veille du service.
+    await publishDue();
+    await sendEventReminders();
     const posts = (await db.query(
       `SELECT p.id,p.kind,p.title,p.body,p.room_id AS "roomId",p.image_attachment_id AS "imageId",
               p.starts_at AS "startsAt",p.location,p.pinned_at AS "pinnedAt",p.publish_at AS "publishAt",p.published_at AS "publishedAt",
@@ -415,7 +418,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
   let refreshTimer: ReturnType<typeof setInterval> | undefined;
   let publishTimer: ReturnType<typeof setInterval> | undefined;
   let reminderTimer: ReturnType<typeof setInterval> | undefined;
-  const publishDue = async () => {
+  async function publishDue() {
     const due = await db.query(
       `UPDATE community_posts SET published_at=now(),updated_at=now()
         WHERE published_at IS NULL AND approval_status='approved' AND publish_at<=now() AND cancelled_at IS NULL
@@ -425,8 +428,8 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
       await Promise.allSettled(due.rows.map((post) => announcePublished(post)));
       hub.broadcast('community.updated', { posts: due.rows });
     }
-  };
-  const sendEventReminders = async () => {
+  }
+  async function sendEventReminders() {
     const due = await db.query(
       `UPDATE community_posts SET reminder_sent_at=now(),updated_at=now()
         WHERE kind='event' AND published_at IS NOT NULL AND approval_status='approved'
@@ -440,7 +443,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
       if (roomId) await hub.push(roomId, SYSTEM_ACTOR_ID, text);
       hub.broadcast('community.reminder', { id: event.id, text, startsAt: event.startsAt });
     }
-  };
+  }
   if (process.env.NODE_ENV !== 'test') {
     const initial = setTimeout(() => {
       void refreshNews().catch(() => {});
