@@ -394,7 +394,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
           let link: URL;
           try { link = new URL(rawUrl); } catch { continue; }
           if (link.protocol !== 'https:' || !(link.hostname === source.allowed_host || link.hostname.endsWith('.' + source.allowed_host))) continue;
-          const summary = rawSummary.slice(0, 1500);
+          const summary = rawSummary.slice(0, 180);
           await db.query(
             `INSERT INTO news_items(source_id,url,title,summary,category,published_at)
              VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(url) DO UPDATE
