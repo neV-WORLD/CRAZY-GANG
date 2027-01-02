@@ -17,6 +17,8 @@ ALTER TABLE attachments ADD CONSTRAINT attachments_purpose_check
 CREATE TABLE IF NOT EXISTS app_appearance(
   singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
   global_background_attachment_id uuid REFERENCES attachments(id) ON DELETE SET NULL,
+  background_position text NOT NULL DEFAULT 'center' CHECK(background_position IN ('center','top','bottom','left','right','top left','top right','bottom left','bottom right')),
+  background_size text NOT NULL DEFAULT 'cover' CHECK(background_size IN ('cover','contain')),
   updated_by uuid REFERENCES users(id),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -25,6 +27,8 @@ INSERT INTO app_appearance(singleton) VALUES(true) ON CONFLICT(singleton) DO NOT
 CREATE TABLE IF NOT EXISTS room_appearance(
   room_id uuid PRIMARY KEY REFERENCES rooms(id) ON DELETE CASCADE,
   background_attachment_id uuid NOT NULL REFERENCES attachments(id) ON DELETE RESTRICT,
+  background_position text NOT NULL DEFAULT 'center' CHECK(background_position IN ('center','top','bottom','left','right','top left','top right','bottom left','bottom right')),
+  background_size text NOT NULL DEFAULT 'cover' CHECK(background_size IN ('cover','contain')),
   updated_by uuid REFERENCES users(id),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
