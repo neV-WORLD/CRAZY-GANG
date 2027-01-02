@@ -237,6 +237,29 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     return created;
   });
 
+  app.get('/api/admin/community/scheduled', async (req, reply) => {
+    await staff(req, reply, 'manage_rooms');
+    return (await db.query(
+      `SELECT p.id,p.kind,p.title,p.body,p.publish_at AS "publishAt",p.starts_at AS "startsAt",
+              p.location,p.room_id AS "roomId",u.nickname AS author
+         FROM community_posts p LEFT JOIN users u ON u.id=p.created_by
+        WHERE p.published_at IS NULL AND p.approval_status='approved' AND p.cancelled_at IS NULL
+        ORDER BY p.publish_at ASC LIMIT 100`,
+    )).rows;
+  });
+
+  app.post('/api/admin/community/posts/:id/pin', async (req, reply) => {
+    const me = await staff(req, reply, 'manage_rooms');
+    const postId = id(req);
+    const changed = (await db.query(
+      `UPDATE community_posts SET pinned_at=CASE WHEN pinned_at IS NULL THEN now() ELSE NULL END,updated_at=now()
+        WHERE id=$1 AND kind='announcement' AND published_at IS NOT NULL AND cancelled_at IS NULL
+        RETURNING id,pinned_at AS "pinnedAt"`, [postId])).rows[0];
+    if (!changed) fail(404, 'Annonce introuvable.');
+    await audit(me.id, changed.pinnedAt ? 'community.announcement.pin' : 'community.announcement.unpin', postId);
+    hub.broadcast('community.updated', {});
+    return changed;
+  });
   app.patch('/api/admin/community/posts/:id', async (req, reply) => {
     const me = await staff(req, reply, 'manage_rooms');
     const postId = id(req);
@@ -277,7 +300,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     const me = await ctx.auth(req, reply);
     const posts = (await db.query(
       `SELECT p.id,p.kind,p.title,p.body,p.room_id AS "roomId",p.image_attachment_id AS "imageId",
-              p.starts_at AS "startsAt",p.location,p.publish_at AS "publishAt",p.published_at AS "publishedAt",
+              p.starts_at AS "startsAt",p.location,p.pinned_at AS "pinnedAt",p.publish_at AS "publishAt",p.published_at AS "publishedAt",
               p.created_at AS "createdAt",u.nickname AS author,
               (SELECT count(*)::int FROM event_rsvps r WHERE r.post_id=p.id AND r.status='going') AS going,
               (SELECT count(*)::int FROM event_rsvps r WHERE r.post_id=p.id AND r.status='interested') AS interested,
