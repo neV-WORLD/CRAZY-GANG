@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Check, ImagePlus, RotateCcw, Users, X, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, ImagePlus, RotateCcw, Users, X } from 'lucide-react';
 import { api, upload } from './api';
 import type { Boot, Me, Room } from './types';
 
@@ -22,6 +22,8 @@ export default function AdminCommunity({ me }: { me: Me }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [drafts, setDrafts] = useState<Record<string, WallpaperDraft>>({});
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
   const [options, setOptions] = useState<Record<string, { position: BackgroundPosition; size: BackgroundSize }>>({});
   const canRooms = !!me.permissions.manage_rooms;
   const canMembers = !!me.permissions.manage_members;
@@ -51,8 +53,8 @@ export default function AdminCommunity({ me }: { me: Me }) {
   useEffect(() => { void load().catch((e) => setError((e as Error).message)); }, []);
 
   useEffect(() => () => {
-    for (const draft of Object.values(drafts)) URL.revokeObjectURL(draft.url);
-  }, [drafts]);
+    for (const draft of Object.values(draftsRef.current)) URL.revokeObjectURL(draft.url);
+  }, []);
 
   async function decision(id: string, decision: 'approve' | 'reject') {
     setBusy(id); setError(''); setNotice('');
