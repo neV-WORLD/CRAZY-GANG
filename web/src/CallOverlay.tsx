@@ -52,6 +52,7 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
   const [pipSupported, setPipSupported] = useState(false);
   const media = useRef<HTMLDivElement>(null);
   const roomRef = useRef<LiveKitRoom | null>(null);
+  const disconnectedRef = useRef(false);
 
   useEffect(() => {
     setPipSupported(typeof document !== 'undefined' && 'pictureInPictureEnabled' in document && document.pictureInPictureEnabled);
@@ -77,13 +78,17 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
         if (cancelled) return;
         const room = new sdk.Room({ adaptiveStream: true, dynacast: true });
         roomRef.current = room;
+        disconnectedRef.current = false;
         room.on(sdk.RoomEvent.TrackSubscribed, subscribed);
         room.on(sdk.RoomEvent.TrackUnsubscribed, unsubscribed);
         room.on(sdk.RoomEvent.ParticipantConnected, connected);
         room.on(sdk.RoomEvent.ParticipantDisconnected, disconnected);
         room.on(sdk.RoomEvent.Disconnected, () => setStatus('Connexion interrompue'));
         await room.connect(call.serverUrl, call.token);
-        if (cancelled) { await room.disconnect(); return; }
+        if (cancelled) {
+          if (!disconnectedRef.current) { disconnectedRef.current = true; await room.disconnect(); }
+          return;
+        }
         try {
           await room.localParticipant.setMicrophoneEnabled(true);
           setMuted(false);
@@ -114,7 +119,10 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
     void start();
     return () => {
       cancelled = true;
-      if (roomRef.current) void roomRef.current.disconnect();
+      if (roomRef.current && !disconnectedRef.current) {
+        disconnectedRef.current = true;
+        void roomRef.current.disconnect();
+      }
       roomRef.current = null;
       if (media.current) media.current.replaceChildren();
     };
@@ -162,7 +170,11 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
     if (video && document.pictureInPictureElement === video && document.pictureInPictureEnabled) {
       await document.exitPictureInPicture().catch(() => {});
     }
-    await roomRef.current?.disconnect();
+    const room = roomRef.current;
+    if (room && !disconnectedRef.current) {
+      disconnectedRef.current = true;
+      await room.disconnect();
+    }
     onEnd();
   };
 
@@ -183,6 +195,7 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
         {error && <p className="error">{error}</p>}
         <div className={`cg-call-media${minimized ? ' is-minimized' : ''}`} ref={media}>
           {!error && status !== 'Connecté' && <p className="muted">Connexion sécurisée…</p>}
+          {minimized && call.kind === 'audio' && status === 'Connecté' && <p className="cg-call-audio-mini">Appel audio en cours</p>}
         </div>
         <footer className={minimized ? 'is-minimized' : ''}>
           <button type="button" onClick={() => void toggleMic()}>{muted ? <MicOff /> : <Mic />} {muted ? 'Micro activé' : 'Couper le micro'}</button>
