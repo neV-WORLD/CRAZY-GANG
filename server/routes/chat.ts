@@ -62,7 +62,8 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/api/bootstrap', async (req, reply) => {
     const me = await ctx.auth(req, reply);
     const members = (await db.query(
-      `SELECT u.id,u.nickname,u.status_text AS status,u.avatar_color AS color,u.avatar_attachment_id AS avatar,m.role
+      `SELECT u.id,u.nickname,u.status_text AS status,u.avatar_color AS color,u.avatar_attachment_id AS avatar,m.role,
+              coalesce(nullif(u.prefs->>'expression',''),'auto') AS expression
          FROM users u JOIN group_memberships m ON m.user_id=u.id WHERE m.status<>'removed' ORDER BY lower(u.nickname)`)).rows;
     const rooms = (await db.query(
       `SELECT r.id,r.kind,r.name,r.emoji,r.parent_room_id AS "parentId",
