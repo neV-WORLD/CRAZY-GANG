@@ -297,7 +297,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
           <div className="pagehead"><h1>Messages</h1>{(me.role !== 'member') && <button className="mobile-only" onClick={() => setView('admin')} aria-label="Admin"><Shield /></button>}</div>
           <div className="scroll">
             <h3>Salons</h3>{orderedRooms.map((r) => roomRow(r, !!r.parentId))}
-            <h3>Messages privés</h3>{boot.rooms.filter((r) => r.kind === 'dm').map(roomRow)}
+            <h3>Messages privés</h3>{boot.rooms.filter((r) => r.kind === 'dm').map((r) => roomRow(r))}
             {!boot.rooms.some((r) => r.kind === 'dm') && <p className="empty">Choisis un membre dans Explorer pour lui écrire.</p>}
           </div>
         </aside>
