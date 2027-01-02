@@ -32,7 +32,7 @@ function Status({ m, isDm, onInfo }: { m: Message; isDm: boolean; onInfo: () => 
   const all = (n: number) => !!r && r.total > 0 && n >= r.total;
   const state = all(r?.read ?? 0) ? 'read' : all(r?.delivered ?? 0) ? 'delivered' : 'sent';
   const text = state === 'read' ? '✓✓ lu' : !isDm && r && r.read > 0 ? `✓✓ lu par ${r.read}/${r.total}` : state === 'delivered' ? '✓✓ reçu' : '✓ envoyé';
-  const label = text.replace(/^[✓\\s]+/, '');
+  const label = text.replace(/[✓ ]/g, '');
   return (
     <button className={'status ' + state} onClick={onInfo} aria-label={`${text} — infos du message`} title={text}>
       <span className="status-checks" aria-hidden="true" key={state}>
