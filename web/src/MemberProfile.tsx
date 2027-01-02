@@ -43,8 +43,8 @@ export default function MemberProfile({ memberId, onClose, onMessage }: {
         </section>
         <div className="member-profile-footer">
           <small>Membre depuis le {new Date(profile.joinedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</small>
-          {!profile.isSelf && onMessage && <button className="primary" type="button" onClick={onMessage}>Envoyer un message</button>}
         </div>
+        {!profile.isSelf && onMessage && <button className="primary member-profile-message" type="button" onClick={onMessage}>Envoyer un message</button>}
       </div>}
     </Modal>
   );
