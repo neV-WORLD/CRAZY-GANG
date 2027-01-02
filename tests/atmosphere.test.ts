@@ -4,7 +4,7 @@ import { detectAtmosphere } from '../web/src/atmosphere';
 
 function message(body: string, reactions: Message['reactions'] = [], deleted_at: string | null = null): Message {
   return {
-    id: crypto.randomUUID(), seq: 1, room_id: 'room', user_id: 'member', client_id: 'client-123456',
+    id: 'test-message', seq: 1, room_id: 'room', user_id: 'member', client_id: 'client-123456',
     body, sticker: null, expression: null, reply_to: null, created_at: new Date().toISOString(),
     edited_at: null, deleted_at, pinned_at: null, quote: null, attachments: [], reactions,
   };
