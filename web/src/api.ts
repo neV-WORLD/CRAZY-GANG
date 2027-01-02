@@ -192,3 +192,13 @@ function put(url: string, body: Blob, progress: (n: number) => void, signal?: Ab
 }
 export const safeGet = (k: string) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 export const safeSet = (k: string, v: string) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* stockage indisponible */ } };
+
+export async function readOfflineQueue<T>(userId: string): Promise<T[]> {
+  if (safeGet('cg-offline-user') !== userId) return [];
+  const value = await readOffline('/offline-queue');
+  return Array.isArray(value) ? value as T[] : [];
+}
+export async function writeOfflineQueue<T>(userId: string, value: T[]): Promise<void> {
+  if (safeGet('cg-offline-user') !== userId) return;
+  await cacheOffline('/offline-queue', value, userId);
+}
