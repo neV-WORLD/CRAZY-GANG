@@ -23,34 +23,88 @@ export function ActivityRow({ a, boot, title, open }: Common & { a: Activity }) 
   );
 }
 
-export function Home({ me, boot, online, activity, title, open, go, invite }: Common & { me: Me; online: string[]; activity: Activity[]; go: (s: 'messages' | 'explore' | 'activity') => void; invite: () => void }) {
+export function Home({ me, boot, online, activity, title, open, go, invite, dm }: Common & { me: Me; online: string[]; activity: Activity[]; go: (s: 'messages' | 'explore' | 'activity') => void; invite: () => void; dm: (id: string) => void }) {
   const unread = boot.rooms.filter((r) => r.unread > 0);
-  const others = boot.members.filter((m) => m.id !== me.id && online.includes(m.id));
+  const others = boot.members.filter((m) => m.id !== me.id && online.includes(m.id) && !boot.blocks.some((b) => b.id === m.id));
+  const portals = boot.rooms.filter((r) => r.kind !== 'dm').sort((a, b) => {
+    const unreadOrder = Number(b.unread > 0) - Number(a.unread > 0);
+    const recentOrder = Date.parse(b.last?.at || '1970-01-01') - Date.parse(a.last?.at || '1970-01-01');
+    return unreadOrder || recentOrder;
+  }).slice(0, 6);
   const general = boot.rooms.find((r) => r.kind === 'general') || boot.rooms[0];
   return (
     <div className="page scroll">
-      <section className="hero">
+      <section className="hero hero-command">
         <div className="orb" aria-hidden="true" />
-        <img src="/logo.svg" alt="" width="64" height="64" />
-        <div><h1>Salut {me.nickname}</h1><p className="muted">{boot.members.length} membres · {online.length} en ligne</p></div>
+        <div className="hero-mark"><img src="/logo.svg" alt="" width="64" height="64" /></div>
+        <div className="hero-copy">
+          <span className="hero-kicker"><i className="live-led" /> QG PRIVÉ · RÉSEAU EN DIRECT</span>
+          <h1>Salut {me.nickname}</h1>
+          <p>Ton cercle, tes salons et tes échanges réunis au même endroit.</p>
+        </div>
+        <div className="hero-stats" aria-label="Activité du QG" aria-live="polite">
+          <span><b>{online.length}</b><small>en ligne</small></span>
+          <span><b>{portals.length}</b><small>salons</small></span>
+          <span><b>{boot.members.length}</b><small>membres</small></span>
+        </div>
         <div className="quick">
           <button className="primary" onClick={() => open(general.id)}>Ouvrir le {general.name}</button>
-          <button onClick={() => go('explore')}>🔍 Chercher</button>
-          {me.role !== 'member' && <button onClick={invite}>➕ Inviter</button>}
+          <button onClick={() => go('explore')}>Explorer le réseau</button>
+          {me.role !== 'member' && <button onClick={invite}>Inviter un membre</button>}
         </div>
       </section>
-      <div className="columns">
-        <section><h3>À rattraper</h3>
-          {unread.map((r) => <button key={r.id} className="card" onClick={() => open(r.id)}><span className="grow"><b>{title(r)}</b><small>{r.last?.body || '📎 Pièce jointe'}</small></span><span className="badge">{r.unread}</span></button>)}
-          {!unread.length && <p className="empty">Tu es à jour.</p>}
+
+      <div className="lobby-grid">
+        <section className="lobby-panel lobby-rooms">
+          <div className="section-head">
+            <div><small>ESPACES COMMUNS</small><h2>Portails du Gang</h2></div>
+            <button onClick={() => go('messages')}>Tous les salons</button>
+          </div>
+          <div className="portal-grid">
+            {portals.map((r) => {
+              const author = boot.members.find((m) => m.id === r.last?.userId);
+              return (
+                <button key={r.id} className="portal-card" onClick={() => open(r.id)}>
+                  <span className="portal-top"><span className="portal-icon">{r.emoji || '◈'}</span>{r.unread > 0 ? <span className="badge">{r.unread} non lu{r.unread > 1 ? 's' : ''}</span> : <span className="portal-open">ACCÈS OUVERT</span>}</span>
+                  <strong>{title(r)}</strong>
+                  <small>{r.last ? `${author?.nickname || 'Un membre'} · ${when(r.last.at)}` : 'Le salon attend son prochain échange.'}</small>
+                  <span className="preview">{r.last?.body || 'Entrez dans la conversation.'}</span>
+                </button>
+              );
+            })}
+          </div>
+          {!portals.length && <p className="empty">Les espaces du Gang apparaîtront ici.</p>}
         </section>
-        <section><h3>Activités récentes</h3>
+
+        <section className="lobby-panel lobby-presence">
+          <div className="section-head">
+            <div><small>PRÉSENCE EN TEMPS RÉEL</small><h2>Cercle connecté</h2></div>
+            <span className="live-count"><i className="live-led" /> {others.length}</span>
+          </div>
+          <p className="lobby-intro">{others.length ? 'Ces membres sont disponibles dans le QG.' : 'Le QG est calme pour le moment.'}</p>
+          <div className="presence-list">
+            {others.slice(0, 8).map((m) => (
+              <button key={m.id} className="presence-card" onClick={() => dm(m.id)} aria-label={`Écrire à ${m.nickname}`}>
+                <Avatar m={m} online size={42} />
+                <span className="grow"><b>{m.nickname}</b><small>{m.status || 'En ligne maintenant'}</small></span>
+                <span className="presence-arrow" aria-hidden="true">↗</span>
+              </button>
+            ))}
+          </div>
+          {others.length > 8 && <button className="link" onClick={() => go('explore')}>Voir les {others.length - 8} autres membres</button>}
+          {!others.length && <button className="lobby-discover" onClick={() => go('explore')}>Explorer les membres</button>}
+        </section>
+
+        <section className="lobby-panel lobby-activity">
+          <div className="section-head"><div><small>CE QUI SE PASSE</small><h2>Flux du QG</h2></div><button onClick={() => go('activity')}>Toutes les activités</button></div>
           {activity.slice(0, 4).map((a) => <ActivityRow key={a.id} a={a} boot={boot} title={title} open={open} />)}
           {!activity.length && <p className="empty">Les mentions, réponses et réactions apparaîtront ici.</p>}
         </section>
-        <section><h3>En ligne maintenant</h3>
-          <div className="faces">{others.map((m) => <span key={m.id} title={m.nickname}><Avatar m={m} online size={44} /><small>{m.nickname}</small></span>)}</div>
-          {!others.length && <p className="empty">Personne d’autre pour le moment.</p>}
+
+        <section className="lobby-panel lobby-inbox">
+          <div className="section-head"><div><small>À NE PAS MANQUER</small><h2>À rattraper</h2></div><span className="live-count">{unread.reduce((n, r) => n + r.unread, 0)}</span></div>
+          {unread.map((r) => <button key={r.id} className="card" onClick={() => open(r.id)}><span className="grow"><b>{title(r)}</b><small>{r.last?.body || '📎 Pièce jointe'}</small></span><span className="badge">{r.unread}</span></button>)}
+          {!unread.length && <p className="empty">Tu es à jour. Rien ne t’attend.</p>}
         </section>
       </div>
     </div>
