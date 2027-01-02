@@ -1,5 +1,5 @@
 export type Member = { id: string; nickname: string; status: string; color: string; avatar: string | null; role: string };
-export type Room = { id: string; kind: 'general' | 'theme' | 'dm'; name: string; emoji: string; parentId?: string | null; backgroundId?: string | null; backgroundPosition?: string | null; backgroundSize?: string | null; peer: string | null; unread: number; level: 'all' | 'mentions' | 'none'; last: { body: string; at: string; userId: string } | null };
+export type Room = { id: string; kind: 'general' | 'theme' | 'dm'; name: string; emoji: string; parentId?: string | null; backgroundId?: string | null; backgroundPosition?: string | null; backgroundSize?: 'cover' | 'contain' | null; peer: string | null; unread: number; level: 'all' | 'mentions' | 'none'; last: { body: string; at: string; userId: string } | null };
 export type Attachment = { id: string; category: string; filename: string; mime: string; size: number };
 export type Message = {
   id: string; seq: number; room_id: string; user_id: string; client_id: string; body: string; sticker: string | null; expression: string | null;
