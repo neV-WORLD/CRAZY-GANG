@@ -22,8 +22,8 @@ const merge = (list: Message[], m: Message) => {
   const receipts = old && next ? { total: next.total, delivered: Math.max(old.delivered, next.delivered), read: Math.max(old.read, next.read) } : next || old;
   return list.map((x) => (x.id === m.id ? { ...m, receipts } : x));
 };
-type Section = 'home' | 'messages' | 'explore' | 'activity';
-const NAV: [Section, typeof House, string][] = [['home', House, 'Accueil'], ['messages', MessageCircle, 'Messages'], ['explore', Compass, 'Explorer'], ['activity', Bell, 'Activités']];
+type Section = 'home' | 'messages' | 'explore' | 'activity' | 'community';
+const NAV: [Section, typeof House, string][] = [['home', House, 'Accueil'], ['messages', MessageCircle, 'Messages'], ['explore', Compass, 'Explorer'], ['activity', Bell, 'Activités'], ['community', Newspaper, 'Communauté']];
 const narrow = () => matchMedia('(max-width:760px)').matches;
 type ReactionCelebrationData = {
   key: string; roomId: string; messageId: string; seq: number; actorId: string; emoji: string; preview: string;
@@ -46,6 +46,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const [communityVersion, setCommunityVersion] = useState(0);
   const [profileId, setProfileId] = useState('');
   const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
+  useEffect(() => { navigator.serviceWorker?.ready.then((registration) => registration.active?.postMessage({ type: 'offline-user', userId: me.id })).catch(() => {}); }, [me.id]);
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -286,7 +287,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         {me.role !== 'member' && <button className="extra" onClick={() => setView('admin')}><span className="ico" aria-hidden="true"><Shield /></span><small>Admin</small></button>}
         <button className="extra" onClick={() => setView('install')}><span className="ico" aria-hidden="true"><Download /></span><small>Installer</small></button>
       </nav>
-      {!connected && section !== 'messages' && <div className="offline top" role="status">{networkOnline ? 'Reconnexion au serveur…' : 'Hors ligne'}</div>}
+      {(!connected || !networkOnline) && section !== 'messages' && <div className="offline top" role="status">{networkOnline ? 'Reconnexion au serveur…' : 'Hors ligne'}</div>}
       {section === 'home' && <Home me={me} boot={boot} online={online} activity={activity || []} title={title} open={open} go={go} invite={() => setView('admin')} dm={dm} onProfile={setProfileId} />}
       {section === 'activity' && <ActivityPage items={activity} unread={unreadActivity} boot={boot} title={title} open={open} />}
       {section === 'explore' && <Explore me={me} boot={boot} online={online} title={title} open={open} dm={dm} onProfile={setProfileId} />}
@@ -315,7 +316,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
               </select>
             )}
           </header>
-        {!connected && <div className="offline" role="status">{networkOnline ? 'Reconnexion au serveur…' : 'Hors ligne : le contenu chargé reste consultable et ton brouillon sera envoyé au retour du réseau.'}</div>}
+        {(!connected || !networkOnline) && <div className="offline" role="status">{networkOnline ? 'Reconnexion au serveur…' : 'Hors ligne : le contenu chargé reste consultable et ton brouillon sera envoyé au retour du réseau.'}</div>}
         <div className="feed scroll" style={activeBackgroundId ? { backgroundImage: `linear-gradient(rgba(8,12,20,.70),rgba(8,12,20,.76)),url('/api/files/${activeBackgroundId}')`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} onScroll={(e) => { const el = e.currentTarget; const at = el.scrollHeight - el.scrollTop - el.clientHeight < 80; if (at !== stick.current) { stick.current = at; if (at) setSeen((n) => n + 1); } }}>
           {more && <button className="link" onClick={older}>Charger les messages précédents</button>}
           {loading && <div className="skeleton" aria-label="Chargement des messages"><i /><i /><i /></div>}
