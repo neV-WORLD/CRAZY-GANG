@@ -107,7 +107,15 @@ export async function api<T = any>(path: string, method = 'GET', body?: unknown,
   } catch (error) {
     if (method === 'GET' && cacheable(path)) {
       const cached = await readOffline(path);
-      if (cached !== undefined) return cached as T;
+      if (cached !== undefined) {
+        if (path === '/me' && cached?.id) {
+          const userId = String(cached.id);
+          safeSet('cg-offline-user', userId);
+          navigator.serviceWorker?.controller?.postMessage({ type: 'offline-user', userId });
+          navigator.serviceWorker?.ready.then((registration) => registration.active?.postMessage({ type: 'offline-user', userId })).catch(() => {});
+        }
+        return cached as T;
+      }
     }
     throw error;
   }
