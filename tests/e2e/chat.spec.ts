@@ -302,3 +302,73 @@ test('PWA et tailles tablette / ordinateur', async ({ page }) => {
   const cached = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat());
   expect(cached.some((u) => u.includes('/api/'))).toBe(false);
 });
+
+test('un appel réduit reste connecté pendant la navigation', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/livekit-client@2.26.3/dist/livekit-client.umd.min.js', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript; charset=utf-8',
+    body: `window.LivekitClient = {
+      RoomEvent: {
+        TrackSubscribed: 'TrackSubscribed', TrackUnsubscribed: 'TrackUnsubscribed',
+        ParticipantConnected: 'ParticipantConnected', ParticipantDisconnected: 'ParticipantDisconnected',
+        Disconnected: 'Disconnected'
+      },
+      Track: { Source: { Camera: 'camera' } },
+      Room: class {
+        constructor() {
+          this.remoteParticipants = new Map();
+          this.localParticipant = {
+            setMicrophoneEnabled: async () => {},
+            setCameraEnabled: async () => {},
+            getTrackPublication: () => undefined
+          };
+        }
+        on() {}
+        async connect() { window.__cgLiveKitConnected = true; }
+        async disconnect() { window.__cgLiveKitDisconnects = (window.__cgLiveKitDisconnects || 0) + 1; }
+      }
+    };`,
+  }));
+  await page.route('**/api/rooms/*/calls', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const roomId = new URL(route.request().url()).pathname.split('/').at(-2)!;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        callId: 'call-e2e', roomId, kind: 'audio',
+        serverUrl: 'wss://test.livekit.cloud', token: 'test-token', initiator: true,
+      }),
+    });
+  });
+  await page.route('**/api/calls/call-e2e/end', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
+
+  await page.goto('/');
+  const later = page.getByRole('button', { name: 'Plus tard' });
+  if (await later.isVisible().catch(() => false)) await later.click();
+  await page.getByRole('button', { name: 'Entrer' }).waitFor();
+  await page.getByLabel('Surnom').fill('Boss');
+  await page.getByLabel('Secret personnel').fill('secret-du-boss');
+  await page.getByRole('button', { name: 'Entrer' }).click();
+  await expect(page.getByRole('heading', { name: 'Salut Boss' })).toBeVisible();
+  await general(page);
+  await expect(page.getByRole('heading', { name: /Salon général/ })).toBeVisible();
+  const callButton = page.getByRole('button', { name: 'Appel audio' });
+  await expect(callButton).toBeEnabled();
+  await callButton.click();
+  const fullCall = page.getByRole('dialog', { name: 'Appel CRAZY GANG' });
+  await expect(fullCall).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Boolean((window as any).__cgLiveKitConnected))).toBe(true);
+
+  await page.getByRole('button', { name: 'Réduire l’appel' }).click();
+  await expect(page.getByRole('region', { name: 'Appel CRAZY GANG' })).toBeVisible();
+  await nav(page, 'Accueil');
+  await expect(page.getByRole('heading', { name: 'Salut Boss' })).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__cgLiveKitDisconnects || 0)).toBe(0);
+
+  await page.getByRole('button', { name: 'Agrandir l’appel' }).click();
+  await expect(fullCall).toBeVisible();
+  await page.getByRole('button', { name: 'Raccrocher' }).click();
+  await expect(fullCall).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window as any).__cgLiveKitDisconnects || 0)).toBe(1);
+});

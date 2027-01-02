@@ -1,7 +1,7 @@
 import { Bell, ChevronLeft, Clock3, Compass, Download, House, Info, MessageCircle, Newspaper, Phone, Search, Shield, UserRound, Video } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api, ApiError, readOfflineQueue, writeOfflineQueue } from './api';
-import { Avatar, InstallGuide, Modal } from './ui';
+import { Avatar, ExpressionFace, InstallGuide, Modal } from './ui';
 import MessageItem from './MessageItem';
 import Composer, { type Outgoing } from './Composer';
 import Settings from './Settings';
@@ -10,6 +10,7 @@ import CommunityCenter from './CommunityCenter';
 import MemberProfile from './MemberProfile';
 import type { Activity, Boot, Me, Message, Room } from './types';
 import { play, unlockSound } from './sound';
+import { ATMOSPHERE_LABELS, detectAtmosphere } from './atmosphere';
 import { ActivityPage, Details, Explore, Home, MessageInfo } from './pages';
 import CallOverlay from './CallOverlay';
 import type { CallInvite, LiveCall } from './calls';
@@ -271,6 +272,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const activeBackgroundPosition = room?.backgroundId ? room.backgroundPosition || 'center' : boot.appearance?.globalBackgroundPosition || 'center';
   const activeBackgroundSize = room?.backgroundId ? room.backgroundSize || 'cover' : boot.appearance?.globalBackgroundSize || 'cover';
   const unreadTotal = boot.rooms.reduce((n, r) => n + r.unread, 0);
+  const atmosphere = detectAtmosphere(messages);
   const peers = room?.kind === 'dm' ? boot.members.filter((m) => m.id === me.id || m.id === room.peer) : boot.members;
   const infoMessage = messages.find((m) => m.id === info);
   const startCall = async (kind: 'audio' | 'video') => {
@@ -338,6 +340,10 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
               </select>
             )}
           </header>
+        {room && <div className="chat-atmosphere" role="status" aria-label={`Ambiance du salon : ${ATMOSPHERE_LABELS[atmosphere]}`}>
+          <ExpressionFace expression={atmosphere} size={27} />
+          <span><b>Ambiance du salon</b><small>{ATMOSPHERE_LABELS[atmosphere]}</small></span>
+        </div>}
         {(!connected || !networkOnline) && <div className="offline" role="status">{networkOnline ? 'Reconnexion au serveur…' : 'Hors ligne : le contenu chargé reste consultable et ton brouillon sera envoyé au retour du réseau.'}</div>}
         <div className="feed scroll" style={activeBackgroundId ? { backgroundImage: `linear-gradient(rgba(8,12,20,.70),rgba(8,12,20,.76)),url('/api/files/${activeBackgroundId}')`, backgroundSize: activeBackgroundSize, backgroundPosition: activeBackgroundPosition } : undefined} onScroll={(e) => { const el = e.currentTarget; const at = el.scrollHeight - el.scrollTop - el.clientHeight < 80; if (at !== stick.current) { stick.current = at; if (at) setSeen((n) => n + 1); } }}>
           {more && <button className="link" onClick={older}>Charger les messages précédents</button>}
@@ -345,7 +351,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
           {loadError && <p className="empty">{loadError} <button className="link" onClick={() => load(roomId)}>Réessayer</button></p>}
           {!loading && !loadError && !messages.length && !pending.length && <p className="empty">Aucun message. Lance la discussion.</p>}
           {messages.map((m) => (
-            <MessageItem key={m.id} m={m} me={me} boot={boot} online={online.includes(m.user_id)} hidden={hidden.has(m.user_id)}
+            <MessageItem key={m.id} m={m} me={me} boot={boot} online={online.includes(m.user_id)} hidden={hidden.has(m.user_id)} atmosphere={atmosphere}
               fresh={fresh.includes(m.id)} focused={focus === m.id} onInfo={() => setInfo(m.id)} isDm={room?.kind === 'dm'} onReply={() => setReply(m)} onDm={() => dm(m.user_id)} onProfile={() => setProfileId(m.user_id)}
               onChange={(x) => setMessages((l) => merge(l, x))} onError={fail} />
           ))}
