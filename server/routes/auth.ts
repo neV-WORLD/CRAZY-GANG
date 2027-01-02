@@ -40,7 +40,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
 
   const findInvite = async (t: string) => {
     const { rows } = await db.query(
-      `SELECT i.id, i.target_user_id, u.nickname FROM invitations i LEFT JOIN users u ON u.id=i.target_user_id
+      `SELECT i.id, i.target_user_id, i.target_nickname_key, coalesce(u.nickname,i.label) AS nickname FROM invitations i LEFT JOIN users u ON u.id=i.target_user_id
         WHERE i.token_hash=$1 AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at>now()`, [sha(t)]);
     if (!rows[0]) fail(404, 'Invitation invalide, expirée ou déjà utilisée.');
     return rows[0];
@@ -59,7 +59,8 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     const h = await hashSecret(b.secret);
     const userId = await tx(db, async (c) => {
       const i = (await c.query(
-        'UPDATE invitations SET used_at=now() WHERE token_hash=$1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now() RETURNING id,target_user_id', [sha(b.token)])).rows[0];
+        'UPDATE invitations SET used_at=now() WHERE token_hash=$1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now()
+          AND (target_nickname_key IS NULL OR target_nickname_key=$2) RETURNING id,target_user_id,target_nickname_key', [sha(b.token)])).rows[0];
       if (!i) fail(404, 'Invitation invalide, expirée ou déjà utilisée.');
       let id: string = i.target_user_id;
       if (id) {
