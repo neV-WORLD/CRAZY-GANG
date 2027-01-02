@@ -50,6 +50,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const [reply, setReply] = useState<Message | null>(null);
   const [toast, setToast] = useState('');
   const [reactionCelebration, setReactionCelebration] = useState<ReactionCelebrationData | null>(null);
+  const closeReactionCelebration = useCallback(() => setReactionCelebration(null), []);
   const [incomingCall, setIncomingCall] = useState<CallInvite | null>(null);
   const [activeCall, setActiveCall] = useState<LiveCall | null>(null);
   const activeCallRef = useRef<LiveCall | null>(null);
@@ -330,7 +331,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
       {reactionCelebration && boot && (
         <ReactionCelebration key={reactionCelebration.key} event={reactionCelebration} meId={me.id}
           actorName={boot.members.find((m) => m.id === reactionCelebration.actorId)?.nickname || 'Un membre'}
-          onClose={() => setReactionCelebration(null)}
+          onClose={closeReactionCelebration}
           onOpen={() => { const event = reactionCelebration; setReactionCelebration(null); open(event.roomId, event.seq); }} />
       )}
       {incomingCall && !activeCall && <div className="cg-incoming-backdrop">
