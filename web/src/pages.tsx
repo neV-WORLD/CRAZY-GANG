@@ -1,3 +1,4 @@
+import { ChevronRight, Paperclip, Pin } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { Avatar, Modal, size } from './ui';
@@ -87,7 +88,7 @@ export function Home({ me, boot, online, activity, title, open, go, invite, dm }
               <button key={m.id} className="presence-card" onClick={() => dm(m.id)} aria-label={`Écrire à ${m.nickname}`}>
                 <Avatar m={m} online size={42} />
                 <span className="grow"><b>{m.nickname}</b><small>{m.status || 'En ligne maintenant'}</small></span>
-                <span className="presence-arrow" aria-hidden="true">↗</span>
+                <span className="presence-arrow" aria-hidden="true"><ChevronRight /></span>
               </button>
             ))}
           </div>
@@ -103,7 +104,7 @@ export function Home({ me, boot, online, activity, title, open, go, invite, dm }
 
         <section className="lobby-panel lobby-inbox">
           <div className="section-head"><div><small>À NE PAS MANQUER</small><h2>À rattraper</h2></div><span className="live-count">{unread.reduce((n, r) => n + r.unread, 0)}</span></div>
-          {unread.map((r) => <button key={r.id} className="card" onClick={() => open(r.id)}><span className="grow"><b>{title(r)}</b><small>{r.last?.body || '📎 Pièce jointe'}</small></span><span className="badge">{r.unread}</span></button>)}
+          {unread.map((r) => <button key={r.id} className="card" onClick={() => open(r.id)}><span className="grow"><b>{title(r)}</b><small>{r.last?.body || 'Pièce jointe'}</small></span><span className="badge">{r.unread}</span></button>)}
           {!unread.length && <p className="empty">Tu es à jour. Rien ne t’attend.</p>}
         </section>
       </div>
@@ -152,7 +153,7 @@ export function Explore({ me, boot, online, title, open, dm }: Common & { me: Me
       {found && <><h3>Messages et fichiers · {found.length}</h3>
         {found.map((f) => { const r = boot.rooms.find((x) => x.id === f.roomId); return (
           <button key={f.id} className="card" onClick={() => open(f.roomId, f.seq)}>
-            <span className="grow"><b>{boot.members.find((m) => m.id === f.userId)?.nickname || 'Ancien membre'}</b> <small>{r && title(r)} · {when(f.at)}</small><span className="preview">{f.file ? `📎 ${f.file}` : f.body}</span></span>
+            <span className="grow"><b>{boot.members.find((m) => m.id === f.userId)?.nickname || 'Ancien membre'}</b> <small>{r && title(r)} · {when(f.at)}</small><span className="preview">{f.file ? <><Paperclip /> {f.file}</> : f.body}</span></span>
           </button>); })}
         {!found.length && <p className="empty">Aucun message trouvé.</p>}</>}
     </div>
@@ -168,7 +169,7 @@ export function Details({ room, name, members, online, onClose, onLevel, onPinne
         <select value={room.level} onChange={(e) => onLevel(e.target.value as Room['level'])}>
           <option value="all">Tout</option><option value="mentions">Mentions et réponses seulement</option><option value="none">Muet</option>
         </select></label>
-      <button onClick={onPinned}>📌 Messages épinglés</button>
+      <button onClick={onPinned}><Pin /> Messages épinglés</button>
       <h3>Participants · {members.length}</h3>
       {members.map((m) => <div key={m.id} className="line"><Avatar m={m} online={online.includes(m.id)} size={30} /><span className="grow">{m.nickname}</span></div>)}
       <h3>Médias et fichiers</h3>
@@ -176,7 +177,7 @@ export function Details({ room, name, members, online, onClose, onLevel, onPinne
       <div className="gallery">
         {media?.map((a) => a.category === 'image' || a.category === 'gif'
           ? <button key={a.id} onClick={() => open(room.id, a.seq)} aria-label={a.filename}><img src={`/api/files/${a.id}`} alt="" loading="lazy" /></button>
-          : <a key={a.id} href={`/api/files/${a.id}?download=1`} className="card">📎 {a.filename} <small>{size(a.size)}</small></a>)}
+          : <a key={a.id} href={`/api/files/${a.id}?download=1`} className="card"><Paperclip /> {a.filename} <small>{size(a.size)}</small></a>)}
       </div>
       {media && !media.length && <p className="empty">Aucun fichier partagé ici.</p>}
     </Modal>
