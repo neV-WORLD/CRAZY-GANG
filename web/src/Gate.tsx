@@ -20,8 +20,16 @@ export default function Gate({ onDone }: { onDone: () => void }) {
     }).catch(() => {});
   }, []);
   useEffect(() => {
-    if (mode === 'invite' && invite.length > 20) api('/invite/check', 'POST', { token: invite }).then(setInfo).catch((e) => setError(e.message));
-  }, [mode]); // eslint-disable-line
+    if (mode !== 'invite' || invite.length <= 20) return;
+    let active = true;
+    setInfo(undefined);
+    const timer = window.setTimeout(() => {
+      api('/invite/check', 'POST', { token: invite })
+        .then((result) => { if (active) { setInfo(result); setError(''); } })
+        .catch((e) => { if (active) setError(e.message); });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [mode, invite]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
