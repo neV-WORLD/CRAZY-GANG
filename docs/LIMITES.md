@@ -47,6 +47,7 @@ Sur Neon Free, dépasser le quota mensuel de transfert suspend le calcul du proj
 - Les messages envoyés avant la migration 002 n'ont pas d'accusés : aucune date n'est inventée.
 - Les heures calmes sont appliquées dans l'application ; les notifications push ne respectent que « Ne pas déranger » et le réglage par salon.
 - Les sons ne jouent qu'après un premier geste sur la page (règle des navigateurs).
-- Appels audio/vidéo, live, fil social, stories, communautés, événements, messages temporaires et assistant IA : non développés.
+- Appels audio/vidéo : première intégration LiveKit sur une branche de développement ; non configurée en production, clé serveur absente et tests multi-appareils à effectuer.
+- Live, fil social, stories, communautés, événements, messages temporaires et assistant IA : non développés.
 - Aucun outil de lint n'est configuré.
 - Mini-jeux, salons vocaux et avatars 3D animés ne sont pas réalisés dans cette bêta.
