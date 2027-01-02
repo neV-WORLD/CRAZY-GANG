@@ -13,6 +13,8 @@ export function defaultAllowed(role: string, p: Permission) {
 export const EXPRESSIONS = {
   rire: '😄', fou_rire: '🤣', choc: '😱', colere: '😡', doute: '🤨',
   provocation: '😏', joie: '🥳', fatigue: '🥱', impassible: '😐',
+  tendresse: '🥰', tristesse: '😢', clin_oeil: '😉', gene: '😳',
+  larmes: '😭', furieux: '😠',
 } as const;
 export const STICKERS = ['gg', 'mdr', 'choc', 'feu', 'couronne', 'dunk', 'popcorn', 'manette'] as const;
 export const REACTIONS = ['🔥', '😂', '❤️', '👍', '😮', '😢', '👑', '🏀'];
