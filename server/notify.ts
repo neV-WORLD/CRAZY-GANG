@@ -3,7 +3,22 @@ import type { Hub } from './hub.js';
 
 type Q = pg.Pool | pg.PoolClient;
 
-export const MENTIONS = /@([\p{L}\p{N}_.\-]+)/gu;
+/** Reconnaît le surnom complet après @, y compris les symboles et espaces Unicode. */
+function containsMention(body: string, nickname: string) {
+  const source = body.normalize('NFKC').toLocaleLowerCase('fr');
+  const token = '@' + nickname.normalize('NFKC').toLocaleLowerCase('fr');
+  if (!nickname.trim()) return false;
+  let from = 0;
+  while (true) {
+    const at = source.indexOf(token, from);
+    if (at < 0) return false;
+    const before = at ? source[at - 1] : '';
+    const after = source[at + token.length] || '';
+    const boundary = (c: string) => !c || !/[\\p{L}\\p{N}_]/u.test(c);
+    if (boundary(before) && boundary(after)) return true;
+    from = at + token.length;
+  }
+}
 
 /** Accusés et activités d'un nouveau message. Appelé dans la transaction d'envoi. */
 export async function recordMessage(c: Q, o: { messageId: string; roomId: string; kind: string; senderId: string; body: string; replyTo?: string }) {
@@ -13,13 +28,16 @@ export async function recordMessage(c: Q, o: { messageId: string; roomId: string
         WHERE m.status='active' AND m.user_id<>$3
           AND ($4<>'dm' OR EXISTS(SELECT 1 FROM room_members r WHERE r.room_id=$2 AND r.user_id=m.user_id))`,
     [o.messageId, o.roomId, o.senderId, o.kind]);
-  const names = [...new Set([...o.body.matchAll(MENTIONS)].map((x) => x[1].replace(/[.\-]+$/, '').toLowerCase()))];
+  const { rows: candidates } = await c.query(
+    'SELECT r.user_id, u.nickname FROM message_receipts r JOIN users u ON u.id=r.user_id WHERE r.message_id=$1',
+    [o.messageId]);
+  const mentioned = candidates.filter((r) => containsMention(o.body, r.nickname)).map((r) => r.user_id);
   // Une seule activité par destinataire et par message : mention, sinon réponse, sinon message privé.
   const { rows } = await c.query(
     `INSERT INTO notifications(user_id,actor_id,kind,room_id,message_id)
        SELECT x.user_id, $3, x.kind, $2, $1 FROM (
          SELECT r.user_id, CASE
-             WHEN lower(u.nickname) = ANY($4) THEN 'mention'
+             WHEN r.user_id = ANY($4::uuid[]) THEN 'mention'
              WHEN r.user_id = (SELECT user_id FROM messages WHERE id=$5) THEN 'reply'
              WHEN $6='dm' THEN 'dm' END AS kind
            FROM message_receipts r JOIN users u ON u.id=r.user_id
@@ -31,7 +49,7 @@ export async function recordMessage(c: Q, o: { messageId: string; roomId: string
             )
        ) x WHERE x.kind IS NOT NULL
      ON CONFLICT DO NOTHING RETURNING user_id, kind`,
-    [o.messageId, o.roomId, o.senderId, names, o.replyTo ?? null, o.kind]);
+    [o.messageId, o.roomId, o.senderId, mentioned, o.replyTo ?? null, o.kind]);
   return rows as { user_id: string; kind: string }[];
 }
 
