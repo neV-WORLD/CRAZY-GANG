@@ -34,7 +34,7 @@ export default function CommunityCenter({ me, rooms, refreshKey = 0 }: { me: Me;
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const canManage = me.role !== 'member' && !!me.permissions.manage_rooms;
-  const categories = ['Toutes', ...new Set(news.map((item) => item.category))];
+  const categories = ['Toutes', ...new Set([...sources.map((source) => source.category), ...news.map((item) => item.category)])];
 
   async function load() {
     try {
