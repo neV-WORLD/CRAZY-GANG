@@ -1031,11 +1031,14 @@ mark.member-mention{background:rgba(53,224,255,.12);color:var(--accent);border:1
 }
 
 /* Expressions manga : une seule planche cohérente, découpée à l’affichage. */
-.face-art{
+.face-art,.expression-face-art{
   display:block;flex:none;border:1px solid rgba(96,216,240,.72);border-radius:50%;
   background-image:url('/expressions-atlas.svg');background-repeat:no-repeat;background-size:500% 300%;
   background-color:#172130;box-shadow:0 2px 9px rgba(0,0,0,.48),0 0 10px rgba(53,224,255,.18);
 }
+.face-art{position:absolute;right:-6px;bottom:-5px}
+.expression-face-art{position:relative}
+.expression-face-emoji{display:grid;place-items:center;border-radius:50%;background:rgba(12,18,28,.92);border:1px solid var(--line)}
 .face-emoji{display:grid;place-items:center;border-radius:50%;background:rgba(12,18,28,.92);border:1px solid var(--line)}
 .chat-atmosphere{display:flex;align-items:center;gap:9px;padding:7px 13px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(53,224,255,.075),rgba(225,29,46,.035));color:var(--silver)}
 .chat-atmosphere>span:last-child{display:grid;gap:1px}
