@@ -3,12 +3,14 @@ import { api, upload } from './api';
 import { Modal } from './ui';
 import { EXPRESSIONS } from '../../server/shared';
 import type { Me, Prefs } from './types';
+import { CUES, tone } from './sound';
 
 const TOGGLES: [keyof Prefs, string, boolean][] = [
-  ['sound', 'Son des messages', true], ['notify', 'Alertes dans l’application', true], ['presence', 'Montrer que je suis en ligne', true],
+  ['notify', 'Alertes dans l’application', true], ['presence', 'Montrer que je suis en ligne', true],
+  ['readReceipts', 'Partager mes confirmations de lecture', true], ['hidePreview', 'Masquer le contenu dans les notifications', false],
   ['dataSaver', 'Économie de données (médias à la demande)', false], ['compress', 'Proposer la compression des images', false], ['reduceMotion', 'Réduire les animations', false],
 ];
-export default function Settings({ me, reload, onClose, onLogout }: { me: Me; reload: () => void; onClose: () => void; onLogout: () => void }) {
+export default function Settings({ me, reload, onClose, onLogout, onInstall }: { me: Me; reload: () => void; onClose: () => void; onLogout: () => void; onInstall: () => void }) {
   const [msg, setMsg] = useState('');
   const [sessions, setSessions] = useState<any[]>([]);
   const loadSessions = () => api('/me/sessions').then(setSessions).catch(() => {});
@@ -60,6 +62,21 @@ export default function Settings({ me, reload, onClose, onLogout }: { me: Me; re
       <label>Expression favorite<select value={me.prefs.expression || ''} onChange={(e) => pref({ expression: e.target.value })}><option value="">Aucune</option>{Object.entries(EXPRESSIONS).map(([k, v]) => <option key={k} value={k}>{v} {k.replace('_', ' ')}</option>)}</select></label>
       {TOGGLES.map(([k, label, def]) => <label key={k} className="check"><input type="checkbox" checked={(me.prefs[k] as boolean) ?? def} onChange={(e) => pref({ [k]: e.target.checked })} />{label}</label>)}
       {me.vapidPublicKey ? <label className="check"><input type="checkbox" checked={!!me.prefs.push} onChange={(e) => push(e.target.checked)} />Notifications push sur cet appareil</label> : <p className="muted">Notifications push non configurées sur le serveur.</p>}
+      <h3>Sons</h3>
+      <label className="check"><input type="checkbox" checked={me.prefs.sound ?? true} onChange={(e) => pref({ sound: e.target.checked })} />Activer les sons</label>
+      <label className="check"><input type="checkbox" checked={!!me.prefs.dnd} onChange={(e) => pref({ dnd: e.target.checked })} />Ne pas déranger</label>
+      <label>Volume<input type="range" min="0" max="1" step="0.1" defaultValue={me.prefs.volume ?? 0.5} onPointerUp={(e) => pref({ volume: +e.currentTarget.value })} onKeyUp={(e) => pref({ volume: +e.currentTarget.value })} /></label>
+      {CUES.map(([cue, key, label]) => (
+        <div key={cue} className="line">
+          <label className="check grow"><input type="checkbox" checked={(me.prefs[key] as boolean) ?? true} onChange={(e) => pref({ [key]: e.target.checked })} />{label}</label>
+          <button type="button" onClick={() => tone(cue, me.prefs.volume ?? 0.5)} aria-label={`Écouter : ${label}`}>▶</button>
+        </div>
+      ))}
+      <label className="check"><input type="checkbox" checked={!!me.prefs.soundOpenRoom} onChange={(e) => pref({ soundOpenRoom: e.target.checked })} />Son aussi pour la conversation ouverte</label>
+      <div className="line"><span className="grow">Heures calmes</span>
+        <input type="time" aria-label="Début des heures calmes" defaultValue={me.prefs.quietStart || ''} onBlur={(e) => pref({ quietStart: e.target.value })} />
+        <input type="time" aria-label="Fin des heures calmes" defaultValue={me.prefs.quietEnd || ''} onBlur={(e) => pref({ quietEnd: e.target.value })} />
+      </div>
       <h3>Sécurité</h3>
       <form onSubmit={secret}>
         <label>Secret actuel<input name="current" type="password" required autoComplete="current-password" /></label>
@@ -67,6 +84,7 @@ export default function Settings({ me, reload, onClose, onLogout }: { me: Me; re
         <button>Changer le secret</button>
       </form>
       {sessions.map((s) => <div key={s.id} className="line"><span className="grow">{s.current ? 'Cet appareil' : s.user_agent.slice(0, 60) || 'Autre appareil'}</span>{!s.current && <button onClick={() => api(`/me/sessions/${s.id}`, 'DELETE').then(loadSessions)}>Déconnecter</button>}</div>)}
+      <button onClick={onInstall}>📲 Installer l’application</button>
       <button className="danger" onClick={() => api('/logout', 'POST', {}).finally(onLogout)}>Se déconnecter</button>
     </Modal>
   );

@@ -14,13 +14,16 @@ import { cookieName, loadSession, type Me } from './auth.js';
 import { createHub } from './hub.js';
 import { authRoutes } from './routes/auth.js';
 import { chatRoutes } from './routes/chat.js';
+import { socialRoutes } from './routes/social.js';
+import { callRoutes } from './routes/calls.js';
+import { markDelivered } from './notify.js';
 import { mediaRoutes } from './routes/media.js';
 import { adminRoutes } from './routes/admin.js';
 import { settings } from './settings.js';
 
 export type Ctx = ReturnType<typeof createContext>;
 function createContext(db: pg.Pool, config: Config) {
-  const storage = config.r2 ? createStorage(config.r2) : null;
+  const storage = config.objectStorage ? createStorage(config.objectStorage) : null;
   const limit = limiter();
   const hub = createHub(db, config);
   const auth = async (req: FastifyRequest, reply: FastifyReply): Promise<Me> => {
@@ -49,15 +52,27 @@ export async function buildApp(db: pg.Pool, config: Config) {
     },
   });
   const ctx = createContext(db, config);
+  if (ctx.storage && config.prod && config.appOrigin) {
+    try {
+      await ctx.storage.configureCors(config.appOrigin);
+      app.log.info('CORS du stockage configuré pour l’origine de CRAZY GANG.');
+    } catch (err) {
+      const e = err as { name?: string; code?: string; Code?: string };
+      app.log.error(
+        { errorName: e?.name, errorCode: e?.Code || e?.code },
+        'Impossible de configurer automatiquement le CORS du stockage ; la messagerie reste disponible.',
+      );
+    }
+  }
   await app.register(cookie);
   await app.register(websocket, { options: { maxPayload: 4 * 1024 } });
 
   const r2 = ctx.storage?.origin || '';
   app.addHook('onRequest', async (req, reply) => {
     reply.headers({
-      'content-security-policy': `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${r2}; media-src 'self' blob: ${r2}; connect-src 'self' ${r2}; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+      'content-security-policy': `default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${r2}; media-src 'self' blob: ${r2}; connect-src 'self' ${r2} https://cdn.jsdelivr.net https://*.livekit.cloud wss://*.livekit.cloud; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
       'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer',
-      'permissions-policy': 'camera=(), geolocation=(), microphone=(self)',
+      'permissions-policy': 'camera=(self), geolocation=(), microphone=(self)',
       'cross-origin-opener-policy': 'same-origin',
       ...(config.prod ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' } : {}),
     });
@@ -86,6 +101,9 @@ export async function buildApp(db: pg.Pool, config: Config) {
   });
   authRoutes(app, ctx);
   chatRoutes(app, ctx);
+  callRoutes(app, ctx);
+  socialRoutes(app, ctx);
+  ctx.hub.hooks.delivered = (userId, roomId) => markDelivered(db, ctx.hub, userId, roomId);
   mediaRoutes(app, ctx);
   adminRoutes(app, ctx);
   app.get('/ws', { websocket: true }, (socket, req) => ctx.hub.connect(socket as any, req));

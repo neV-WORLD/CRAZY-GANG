@@ -33,8 +33,10 @@ export function createHub(db: pg.Pool, config: Config) {
     presence();
   }
 
+  const hooks = { delivered: async (_userId: string, _roomId: string) => {} };
+
   return {
-    errors, toRoom, broadcast, online, presence,
+    hooks, errors, toRoom, broadcast, online, presence,
     noteError(what: string) { errors.unshift({ at: new Date().toISOString(), what }); errors.length = Math.min(errors.length, 30); },
     dropUser: (userId: string) => drop((c) => c.userId === userId),
     dropSession: (sessionId: string) => drop((c) => c.sessionId === sessionId),
@@ -58,6 +60,11 @@ export function createHub(db: pg.Pool, config: Config) {
       ws.on('message', async (buf) => {
         try {
           const msg = JSON.parse(buf.toString());
+          if (msg.type === 'delivered') {
+            const who = await audience(String(msg.roomId));
+            if (!who || who.has(client.userId)) await hooks.delivered(client.userId, String(msg.roomId));
+            return;
+          }
           if (msg.type !== 'typing' || Date.now() - client.typingAt < 1500) return;
           client.typingAt = Date.now();
           const who = await audience(String(msg.roomId));
@@ -83,7 +90,7 @@ export function createHub(db: pg.Pool, config: Config) {
     },
     close() { clients.forEach((c) => c.ws.terminate()); clients.clear(); },
 
-    async push(roomId: string, senderId: string, title: string) {
+    async push(roomId: string, senderId: string, title: string, mentioned: string[] = []) {
       if (!config.vapid) return;
       const who = await audience(roomId);
       const { rows } = await db.query(
@@ -92,9 +99,13 @@ export function createHub(db: pg.Pool, config: Config) {
            JOIN group_memberships m ON m.user_id=p.user_id AND m.status='active'
           WHERE p.user_id<>$1 AND NOT EXISTS(SELECT 1 FROM blocked_users b WHERE b.user_id=p.user_id AND b.blocked_id=$1)`, [senderId]);
       const connected = new Set([...clients].map((c) => c.userId));
-      await Promise.allSettled(rows.filter((r) => (!who || who.has(r.user_id)) && !connected.has(r.user_id) && r.prefs.push !== false)
-        .map((r) => webpush.sendNotification(r.data, JSON.stringify({ title: 'CRAZY GANG', body: title, roomId }), { TTL: 3600 })
+      const levels = new Map((await db.query('SELECT user_id, level FROM room_prefs WHERE room_id=$1', [roomId])).rows.map((r) => [r.user_id, r.level]));
+      const wants = (u: string) => levels.get(u) !== 'none' && (levels.get(u) !== 'mentions' || mentioned.includes(u));
+      await Promise.allSettled(rows.filter((r) => (!who || who.has(r.user_id)) && !connected.has(r.user_id) && r.prefs.push !== false && r.prefs.dnd !== true && wants(r.user_id))
+        .map((r) => webpush.sendNotification(r.data, JSON.stringify({ title: 'CRAZY GANG', body: r.prefs.hidePreview ? 'Nouveau message' : title, roomId }), { TTL: 3600 })
           .catch(async (e) => { if (e.statusCode === 404 || e.statusCode === 410) await db.query('DELETE FROM push_subscriptions WHERE endpoint=$1', [r.endpoint]); })));
     },
   };
 }
+
+export type Hub = ReturnType<typeof createHub>;

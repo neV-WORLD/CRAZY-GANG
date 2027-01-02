@@ -6,6 +6,7 @@ import { tx } from '../db.js';
 import { fail } from '../http.js';
 import { isEmoji } from '../emoji.js';
 import { EXPRESSIONS, STICKERS } from '../shared.js';
+import { markDelivered, markRead, receiptStats, recordMessage } from '../notify.js';
 
 export const LINK = /(https?:\/\/|www\.)\S+/i;
 const MENTION = /(^|\s)@[\p{L}\p{N}_]/u;
@@ -71,6 +72,9 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
        FROM rooms r WHERE (r.kind<>'dm' AND r.enabled)
           OR (r.kind='dm' AND EXISTS(SELECT 1 FROM room_members x WHERE x.room_id=r.id AND x.user_id=$1))
        ORDER BY (r.kind='general') DESC, r.kind DESC, r.created_at, r.name`, [me.id])).rows;
+    const levels = (await db.query('SELECT room_id, level FROM room_prefs WHERE user_id=$1', [me.id])).rows;
+    for (const r of rooms) r.level = levels.find((l) => l.room_id === r.id)?.level || 'all';
+    await markDelivered(db, hub, me.id);
     const blocks = (await db.query('SELECT blocked_id AS id, kind FROM blocked_users WHERE user_id=$1', [me.id])).rows;
     const stickers = (await db.query(`SELECT id, filename AS name FROM attachments WHERE purpose='sticker' AND status='ready' ORDER BY created_at`)).rows;
     return { members, rooms, blocks, stickers, online: hub.online() };
@@ -80,14 +84,27 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
     const me = await ctx.auth(req, reply);
     const roomId = id(req);
     await canAccess(ctx, me, roomId);
-    const q = parse(z.object({ before: z.coerce.number().int().positive().optional(), q: z.string().max(100).optional(), pinned: z.string().optional() }), req.query);
+    const q = parse(z.object({ before: z.coerce.number().int().positive().optional(), q: z.string().max(100).optional(), pinned: z.string().optional(), from: z.coerce.number().int().positive().optional() }), req.query);
     const params: unknown[] = [roomId];
     let where = 'm.room_id=$1';
     if (q.before) { params.push(q.before); where += ` AND m.seq<$${params.length}`; }
     if (q.q) { params.push('%' + q.q.replace(/[\\%_]/g, '\\$&') + '%'); where += ` AND m.deleted_at IS NULL AND m.body ILIKE $${params.length}`; }
     if (q.pinned) where += ' AND m.deleted_at IS NULL AND m.pinned_at IS NOT NULL';
+    await markDelivered(db, hub, me.id, roomId);
+    const own = async (list: any[]) => {
+      const stats = new Map((await receiptStats(db, list.filter((m) => m.user_id === me.id).map((m) => m.id))).map(({ id, ...s }) => [id, s]));
+      return list.map((m) => (stats.has(m.id) ? { ...m, receipts: stats.get(m.id) } : m));
+    };
+    // « from » : ouvre la conversation sur un message précis (recherche, activité).
+    if (q.from) {
+      params.push(Math.max(0, q.from - 1));
+      const before = await db.query('SELECT seq FROM messages WHERE room_id=$1 AND seq<=$2 ORDER BY seq DESC OFFSET 15 LIMIT 1', [roomId, params.at(-1)]);
+      params[params.length - 1] = Number(before.rows[0]?.seq ?? 0);
+      const rows = await loadMessages(ctx, `${where} AND m.seq>$${params.length}`, params, 'ORDER BY m.seq LIMIT 400');
+      return { messages: await own(rows), more: !!before.rows.length };
+    }
     const rows = await loadMessages(ctx, where, params, 'ORDER BY m.seq DESC LIMIT 41');
-    return { messages: rows.slice(0, 40).reverse(), more: rows.length > 40 };
+    return { messages: await own(rows.slice(0, 40).reverse()), more: rows.length > 40 };
   });
 
   app.post('/api/rooms/:id/messages', async (req, reply) => {
@@ -124,6 +141,7 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
     const cfg = await ctx.settings.get();
     limit(`msg:${me.id}`, cfg.messagesPerMinute, 60_000);
 
+    let notified: { user_id: string; kind: string }[] = [];
     const messageId = await tx(db, async (c) => {
       // Sérialise les envois d'une conversation : l'ordre visible suit l'ordre des numéros.
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [roomId]);
@@ -138,11 +156,14 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
           [r.rows[0].id, b.attachments, me.id, roomId]);
         if (a.rowCount !== new Set(b.attachments).size) fail(400, 'Pièce jointe invalide.');
       }
+      notified = await recordMessage(c, { messageId: r.rows[0].id, roomId, kind: room.kind, senderId: me.id, body, replyTo: b.replyTo });
       return r.rows[0].id as string;
     });
     const message = await publish(roomId, 'message.created', messageId);
-    void hub.push(roomId, me.id, room.kind === 'dm' ? `Message privé de ${me.nickname}` : `${me.nickname} — ${room.name}`).catch(() => {});
-    return message;
+    for (const n of notified) hub.toUser(n.user_id, 'notification.new', { kind: n.kind, roomId, messageId, actorId: me.id });
+    void hub.push(roomId, me.id, room.kind === 'dm' ? `Message privé de ${me.nickname}` : `${me.nickname} — ${room.name}`,
+      notified.filter((n) => n.kind !== 'dm').map((n) => n.user_id)).catch(() => {});
+    return { ...message, receipts: (await receiptStats(db, [messageId]))[0] };
   });
 
   app.patch('/api/messages/:id', async (req, reply) => {
@@ -191,6 +212,16 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
     limit(`react:${me.id}`, 90, 60_000);
     const b = parse(reaction, req.body);
     await db.query('INSERT INTO reactions(message_id,user_id,emoji) VALUES($1,$2,$3)', [m.id, me.id, b.emoji]);
+    if (m.user_id !== me.id) {
+      // Dédupliqué : une activité par personne et par message, même après plusieurs réactions.
+      const n = await db.query(
+        `INSERT INTO notifications(user_id,actor_id,kind,room_id,message_id,emoji)
+           SELECT $1,$2,'reaction',$3,$4,$5
+            WHERE NOT EXISTS(SELECT 1 FROM blocked_users WHERE user_id=$1 AND blocked_id=$2)
+              AND coalesce((SELECT level FROM room_prefs WHERE room_id=$3 AND user_id=$1),'all')<>'none'
+         ON CONFLICT DO NOTHING`, [m.user_id, me.id, m.room_id, m.id, b.emoji]);
+      if (n.rowCount) hub.toUser(m.user_id, 'notification.new', { kind: 'reaction', roomId: m.room_id, messageId: m.id, actorId: me.id });
+    }
     return publish(m.room_id, 'reaction.added', m.id);
   });
   app.delete('/api/messages/:id/reactions', async (req, reply) => {
@@ -208,16 +239,9 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
     const b = parse(z.object({ seq: z.number().int().nonnegative() }), req.body);
     await db.query(`INSERT INTO message_reads(room_id,user_id,last_seq) VALUES($1,$2,$3)
       ON CONFLICT(room_id,user_id) DO UPDATE SET last_seq=greatest(message_reads.last_seq,$3)`, [roomId, me.id, b.seq]);
-    await hub.toRoom(roomId, 'message.acknowledged', { roomId, userId: me.id, seq: b.seq }, me.id);
+    await markRead(db, hub, me.id, roomId, b.seq);
     return { ok: true };
   });
-  app.get('/api/rooms/:id/reads', async (req, reply) => {
-    const me = await ctx.auth(req, reply);
-    const roomId = id(req);
-    await canAccess(ctx, me, roomId);
-    return (await db.query('SELECT user_id AS "userId", last_seq::int AS seq FROM message_reads WHERE room_id=$1', [roomId])).rows;
-  });
-
   app.post('/api/dm/:id', async (req, reply) => {
     const me = await ctx.auth(req, reply);
     need(me, 'dm');

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { start, SETUP } from './helpers.js';
 import { contentMatches, declare } from '../server/files.js';
+import { loadConfig } from '../server/config.js';
 
 let s: Awaited<ReturnType<typeof start>>;
 beforeAll(async () => { s = await start(); });
@@ -60,6 +61,16 @@ describe('accès', () => {
     await owner.hello();
     general = (await owner.req('/api/bootstrap')).body.rooms[0].id;
     expect(owner.cookie).toContain('cg=');
+  });
+  it('refuse un appel si les identifiants LiveKit serveur sont absents', async () => {
+    const before = await s.db.query('SELECT count(*)::int AS n FROM calls');
+    const invalid = await owner.req(`/api/rooms/${general}/calls`, 'POST', { kind: 'screen' });
+    expect(invalid.status).toBe(400);
+    const unavailable = await owner.req(`/api/rooms/${general}/calls`, 'POST', { kind: 'audio' });
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.body.error).toContain('pas encore configurés');
+    const after = await s.db.query('SELECT count(*)::int AS n FROM calls');
+    expect(Number(after.rows[0].n)).toBe(Number(before.rows[0].n));
   });
   it('refuse un visiteur non invité', async () => {
     const v = new User();
@@ -253,5 +264,44 @@ describe('révocation', () => {
     const r = await fetch(s.url + '/healthz');
     expect(r.status).toBe(200);
     expect(r.headers.get('content-security-policy')).toContain("default-src 'self'");
+  });
+});
+
+
+describe('configuration Neon', () => {
+  it('lit les identifiants Object Storage Neon et conserve le bucket privé côté serveur', () => {
+    const c = loadConfig({
+      DATABASE_URL: 'postgresql://app:secret@ep-example-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require',
+      AWS_ENDPOINT_URL_S3: 'https://br-example.storage.c-1.eu-central-1.aws.neon.tech',
+      AWS_REGION: 'eu-central-1',
+      AWS_ACCESS_KEY_ID: 'access-key-test',
+      AWS_SECRET_ACCESS_KEY: 'secret-key-test',
+      NEON_STORAGE_BUCKET: 'crazy-gang-media',
+    });
+    expect(c.objectStorage).toEqual({
+      endpoint: 'https://br-example.storage.c-1.eu-central-1.aws.neon.tech',
+      bucket: 'crazy-gang-media',
+      accessKeyId: 'access-key-test',
+      secretAccessKey: 'secret-key-test',
+      region: 'eu-central-1',
+    });
+    expect(c.databaseSsl).toBe(true);
+  });
+
+  it('conserve la compatibilité avec les anciennes variables Cloudflare R2', () => {
+    const c = loadConfig({
+      DATABASE_URL: 'postgresql://app:secret@localhost/neondb',
+      R2_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
+      R2_BUCKET: 'old-bucket',
+      R2_ACCESS_KEY_ID: 'old-access',
+      R2_SECRET_ACCESS_KEY: 'old-secret',
+    });
+    expect(c.objectStorage?.bucket).toBe('old-bucket');
+    expect(c.objectStorage?.region).toBe('auto');
+  });
+
+  it('désactive proprement les médias quand aucun identifiant S3 complet est présent', () => {
+    const c = loadConfig({ DATABASE_URL: 'postgresql://app:secret@localhost/neondb' });
+    expect(c.objectStorage).toBeNull();
   });
 });

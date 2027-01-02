@@ -27,11 +27,18 @@ function File({ a, saver }: { a: Attachment; saver: boolean }) {
   );
 }
 
+function Status({ m, isDm, onInfo }: { m: Message; isDm: boolean; onInfo: () => void }) {
+  const r = m.receipts;
+  const all = (n: number) => !!r && r.total > 0 && n >= r.total;
+  const state = all(r?.read ?? 0) ? 'read' : all(r?.delivered ?? 0) ? 'delivered' : 'sent';
+  const text = state === 'read' ? '✓✓ lu' : !isDm && r && r.read > 0 ? `✓✓ lu par ${r.read}/${r.total}` : state === 'delivered' ? '✓✓ reçu' : '✓ envoyé';
+  return <button className={'status ' + state} onClick={onInfo} aria-label={`${text} — infos du message`}><span key={text}>{text}</span></button>;
+}
 type Props = {
-  m: Message; me: Me; boot: Boot; online: boolean; hidden: boolean; read: boolean; isDm: boolean;
+  m: Message; me: Me; boot: Boot; online: boolean; hidden: boolean; isDm: boolean; fresh: boolean; focused: boolean; onInfo: () => void;
   onReply: () => void; onDm: () => void; onChange: (m: Message) => void; onError: (e: unknown) => void;
 };
-export default function MessageItem({ m, me, boot, online, hidden, read, isDm, onReply, onDm, onChange, onError }: Props) {
+export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, focused, onInfo, onReply, onDm, onChange, onError }: Props) {
   const [menu, setMenu] = useState(false);
   const [all, setAll] = useState(false);
   const [edit, setEdit] = useState<string | null>(null);
@@ -44,7 +51,7 @@ export default function MessageItem({ m, me, boot, online, hidden, read, isDm, o
 
   if (hidden && !reveal) return <div className="msg"><button className="link" onClick={() => setReveal(true)}>Message d’un membre en sourdine — afficher</button></div>;
   return (
-    <article className={'msg' + (mine ? ' mine' : '')}>
+    <article id={`m-${m.id}`} className={'msg' + (mine ? ' mine' : '') + (fresh ? ' fresh' : '') + (focused ? ' focused' : '')}>
       <button className="plain" onClick={mine ? undefined : onDm} aria-label={mine ? 'Moi' : `Écrire à ${who?.nickname}`}><Avatar m={who} expression={m.expression} online={online} /></button>
       <div className="bubble">
         <header><b style={{ color: who?.color }}>{who?.nickname || 'Ancien membre'}</b>
@@ -69,12 +76,13 @@ export default function MessageItem({ m, me, boot, online, hidden, read, isDm, o
             </span>
           ))}
         </div>}
-        <footer>{m.edited_at && !m.deleted_at && <small>modifié</small>}{mine && <small>{read ? '✓✓ lu' : isDm ? '✓ envoyé' : '✓'}</small>}</footer>
+        <footer>{m.edited_at && !m.deleted_at && <small>modifié</small>}{mine && !m.deleted_at && <Status m={m} isDm={isDm} onInfo={onInfo} />}</footer>
         {menu && !m.deleted_at && (
           <div className="actions">
             {can.react && <div>{REACTIONS.map((e) => <button key={e} onClick={() => react(e)} aria-label={`Réagir ${e}`}>{e}</button>)}<button onClick={() => setAll(!all)} aria-label="Tous les emojis" aria-expanded={all}>➕</button></div>}
             {can.react && all && <Suspense fallback={<p className="muted">Chargement…</p>}><EmojiPicker onPick={(e) => { setAll(false); react(e); }} /></Suspense>}
             <button onClick={() => { onReply(); setMenu(false); }}>↩️ Répondre</button>
+            {mine && <button onClick={() => { onInfo(); setMenu(false); }}>ℹ️ Infos</button>}
             {mine && can.edit_own && m.body && <button onClick={() => { setEdit(m.body); setMenu(false); }}>✏️ Modifier</button>}
             {(mine ? can.delete_own : can.delete_any) && <button onClick={() => confirm('Supprimer ce message ?') && act(api(`/messages/${m.id}`, 'DELETE'))}>🗑️ Supprimer</button>}
             {can.pin && <button onClick={() => act(api(`/messages/${m.id}/pin`, 'POST', {}))}>📌 {m.pinned_at ? 'Désépingler' : 'Épingler'}</button>}
