@@ -1016,3 +1016,6 @@ mark.member-mention{background:rgba(53,224,255,.12);color:var(--accent);border:1
 .admin-wallpaper-options label{display:grid;gap:6px;color:var(--muted);font:700 9px var(--font-mono);letter-spacing:.1em}
 .admin-wallpaper-options select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:rgba(5,9,16,.62);color:var(--text);font-size:12px}
 @media(max-width:520px){.admin-wallpaper-options{grid-template-columns:1fr}}
+
+.member-profile-message{position:relative;z-index:20;display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:4px;pointer-events:auto;touch-action:manipulation}
+.member-profile-footer{position:relative;z-index:1}
