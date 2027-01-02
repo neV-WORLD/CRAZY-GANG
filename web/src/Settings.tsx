@@ -31,6 +31,7 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
   const [status, setStatus] = useState(me.status || '');
   const [color, setColor] = useState(me.color || '#35e0ff');
   const [previewUrl, setPreviewUrl] = useState('');
+  const [avatarId, setAvatarId] = useState(me.avatar);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [profileBusy, setProfileBusy] = useState(false);
@@ -63,7 +64,7 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
     try {
       const a = await upload(f, f.name, { purpose: 'avatar' }, (p) => setUploadProgress(Math.round(p * 100)));
       const saved = await save({ avatar: a.id }, 'Photo de profil mise à jour.');
-      if (saved) setPreviewUrl('');
+      if (saved) { setAvatarId(a.id); setPreviewUrl(''); }
     } catch (e) {
       setMsg((e as Error).message);
       setPreviewUrl('');
@@ -76,7 +77,7 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
 
   async function removeAvatar() {
     const saved = await save({ avatar: null }, 'Photo de profil retirée.');
-    if (saved) setPreviewUrl('');
+    if (saved) { setAvatarId(null); setPreviewUrl(''); }
   }
 
   async function profile(e: FormEvent<HTMLFormElement>) {
@@ -115,7 +116,7 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
     }).catch((x) => setMsg(x.message));
   }
 
-  const avatarSrc = previewUrl || (me.avatar ? `/api/files/${me.avatar}` : '');
+  const avatarSrc = previewUrl || (avatarId ? `/api/files/${avatarId}` : '');
   const initial = (nickname.trim()[0] || me.nickname[0] || '?').toUpperCase();
   const tabTitle = SECTIONS.find((s) => s.id === section)?.label || 'Profil';
 
@@ -133,7 +134,7 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
               <div className="profile-avatar-orbit" aria-hidden="true" />
               <div className="profile-avatar-frame" style={{ borderColor: color }}>
                 {avatarSrc ? <img data-testid="profile-avatar-preview" src={avatarSrc} alt={`Photo de profil de ${nickname}`} /> : <span className="profile-avatar-fallback" style={{ background: `linear-gradient(145deg, ${color}, #111722 78%)` }}>{initial}</span>}
-                <span className="profile-avatar-online" aria-label="Compte connecté" />
+                {me.prefs.presence !== false && <span className="profile-avatar-online" aria-label="Présence visible" />}
               </div>
               <button type="button" className="profile-camera-button" onClick={() => fileInput.current?.click()} disabled={!me.limits.media || uploading} aria-label="Choisir une photo de profil">⌕</button>
             </div>
@@ -179,7 +180,7 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
           <section className="profile-panel">
             <div className="profile-panel-heading"><span className="profile-panel-icon">◈</span><div><h3>Identité personnelle</h3><p>Ces informations apparaissent dans les conversations et les espaces du groupe.</p></div></div>
             <form className="profile-form" onSubmit={profile}>
-              <label>TON SURNOM<input aria-label="Surnom" name="nickname" value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={24} disabled={!canChangeNickname} /></label>
+              <label>TON SURNOM<input aria-label="Surnom" name="nickname" value={nickname} onChange={(e) => setNickname(e.target.value)} minLength={2} maxLength={24} required disabled={!canChangeNickname} /></label>
               {!canChangeNickname && <p className="profile-field-hint">Le changement de surnom est actuellement désactivé par l’administration.</p>}
               <label>TON STATUT<input aria-label="Statut" name="status" value={status} onChange={(e) => setStatus(e.target.value)} maxLength={80} placeholder="Ex. : Disponible pour discuter…" /></label>
               <div className="profile-color-field">
