@@ -1,5 +1,5 @@
 import { Bell, ChevronLeft, Clock3, Compass, Download, House, Info, MessageCircle, Newspaper, Phone, Search, Shield, UserRound, Video } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api, ApiError, readOfflineQueue, writeOfflineQueue } from './api';
 import { Avatar, InstallGuide, Modal } from './ui';
 import MessageItem from './MessageItem';
@@ -11,7 +11,6 @@ import MemberProfile from './MemberProfile';
 import type { Activity, Boot, Me, Message, Room } from './types';
 import { play, unlockSound } from './sound';
 import { ATMOSPHERE_LABELS, detectAtmosphere } from './atmosphere';
-import type { Atmosphere } from './atmosphere';
 import { ExpressionFace } from './ui';
 import { ActivityPage, Details, Explore, Home, MessageInfo } from './pages';
 import CallOverlay from './CallOverlay';
@@ -274,7 +273,7 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const activeBackgroundPosition = room?.backgroundId ? room.backgroundPosition || 'center' : boot.appearance?.globalBackgroundPosition || 'center';
   const activeBackgroundSize = room?.backgroundId ? room.backgroundSize || 'cover' : boot.appearance?.globalBackgroundSize || 'cover';
   const unreadTotal = boot.rooms.reduce((n, r) => n + r.unread, 0);
-  const atmosphere = useMemo<Atmosphere>(() => detectAtmosphere(messages), [messages]);
+  const atmosphere = detectAtmosphere(messages);
   const peers = room?.kind === 'dm' ? boot.members.filter((m) => m.id === me.id || m.id === room.peer) : boot.members;
   const infoMessage = messages.find((m) => m.id === info);
   const startCall = async (kind: 'audio' | 'video') => {
