@@ -62,6 +62,7 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
     };
     const subscribed = (track: any, _publication: any, participant: any) => attach(track, participant);
     const connected = () => setParticipants(1 + (roomRef.current?.remoteParticipants.size || 0));
+    const unsubscribed = (track: any) => { for (const element of track.detach()) element.remove(); };
     const disconnected = () => setParticipants(Math.max(1, roomRef.current?.remoteParticipants.size || 0));
     const start = async () => {
       try {
@@ -70,6 +71,7 @@ export default function CallOverlay({ call, onEnd }: { call: LiveCall; onEnd: ()
         const room = new sdk.Room({ adaptiveStream: true, dynacast: true });
         roomRef.current = room;
         room.on(sdk.RoomEvent.TrackSubscribed, subscribed);
+        room.on(sdk.RoomEvent.TrackUnsubscribed, unsubscribed);
         room.on(sdk.RoomEvent.ParticipantConnected, connected);
         room.on(sdk.RoomEvent.ParticipantDisconnected, disconnected);
         room.on(sdk.RoomEvent.Disconnected, () => setStatus('Connexion interrompue'));
