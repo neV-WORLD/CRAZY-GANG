@@ -1,6 +1,6 @@
 import { Bell, ChevronLeft, Clock3, Compass, Download, House, Info, MessageCircle, Newspaper, Phone, Search, Shield, UserRound, Video } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { api, ApiError, safeGet, safeSet } from './api';
+import { api, ApiError, readOfflineQueue, writeOfflineQueue } from './api';
 import { Avatar, InstallGuide, Modal } from './ui';
 import MessageItem from './MessageItem';
 import Composer, { type Outgoing } from './Composer';
@@ -35,7 +35,19 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   const [roomId, setRoomId] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
   const [more, setMore] = useState(false);
-  const [pending, setPending] = useState<Outgoing[]>(() => { try { return JSON.parse(safeGet(`cg-queue:${me.id}`) || '[]'); } catch { return []; } });
+  const [pending, setPending] = useState<Outgoing[]>([]);
+  const [queueReady, setQueueReady] = useState(false);
+  const queue = useRef<Outgoing[]>([]);
+  useEffect(() => {
+    let active = true;
+    void readOfflineQueue<Outgoing>(me.id).then((stored) => {
+      if (!active) return;
+      queue.current = stored;
+      setPending(stored);
+      setQueueReady(true);
+    }).catch(() => { if (active) setQueueReady(true); });
+    return () => { active = false; };
+  }, [me.id]);
   const [online, setOnline] = useState<string[]>([]);
   const [connected, setConnected] = useState(false);
   const [typing, setTyping] = useState<Record<string, number>>({});
@@ -103,11 +115,10 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
   }, [load]);
 
   // File d'envoi : conservée localement, identifiant client unique, donc aucun doublon à la reprise.
-  const queue = useRef(pending);
-  const save = (next: Outgoing[]) => { queue.current = next; setPending(next); safeSet(`cg-queue:${me.id}`, next.length ? JSON.stringify(next) : ''); };
+  const save = (next: Outgoing[]) => { queue.current = next; setPending(next); void writeOfflineQueue(me.id, next); };
   const flushing = useRef(false);
   const flush = useCallback(async () => {
-    if (flushing.current) return;
+    if (!queueReady || flushing.current) return;
     flushing.current = true;
     try {
       for (let o = queue.current.find((x) => !x.error); o; o = queue.current.find((x) => !x.error)) {
@@ -122,8 +133,12 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
         }
       }
     } finally { flushing.current = false; }
-  }, [notice]); // eslint-disable-line
-  const submit = (o: Outgoing) => { stick.current = true; save([...queue.current, o]); setReply(null); flush(); };
+  }, [notice, queueReady]); // eslint-disable-line
+  const submit = (o: Outgoing) => {
+    if (!queueReady) { notice('Préparation du stockage local… réessaie dans un instant.'); return; }
+    stick.current = true; save([...queue.current, o]); setReply(null); flush();
+  };
+  useEffect(() => { if (queueReady && connected && networkOnline) void flush(); }, [queueReady, connected, networkOnline, flush]);
 
   useEffect(() => {
     let closed = false, delay = 1000, timer: number;
