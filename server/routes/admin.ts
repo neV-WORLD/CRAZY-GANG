@@ -42,7 +42,9 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     const stats = (await db.query(
       `SELECT pg_database_size(current_database())::float8 AS "dbBytes", (SELECT count(*)::int FROM messages) AS messages,
               (SELECT count(*)::int FROM messages WHERE created_at>now()-interval '24 hours') AS "messages24h"`)).rows[0];
-    const rooms = (await db.query(`SELECT r.id,r.kind,r.name,r.emoji,r.enabled,r.parent_room_id AS "parentId",ra.background_attachment_id AS "backgroundId" FROM rooms r LEFT JOIN room_appearance ra ON ra.room_id=r.id WHERE r.kind<>'dm' ORDER BY r.kind,r.parent_room_id NULLS FIRST,r.sort_order,r.created_at,r.name`)).rows;
+    const rooms = (await db.query(`SELECT r.id,r.kind,r.name,r.emoji,r.enabled,r.parent_room_id AS "parentId",ra.background_attachment_id AS "backgroundId",
+              ra.background_position AS "backgroundPosition",ra.background_size AS "backgroundSize"
+         FROM rooms r LEFT JOIN room_appearance ra ON ra.room_id=r.id WHERE r.kind<>'dm' ORDER BY r.kind,r.parent_room_id NULLS FIRST,r.sort_order,r.created_at,r.name`)).rows;
     const logs = (await db.query(
       `SELECT l.action,l.target,l.details,l.created_at,u.nickname AS actor FROM admin_audit_logs l LEFT JOIN users u ON u.id=l.actor_id ORDER BY l.id DESC LIMIT 100`)).rows;
     const reports = (await db.query(
