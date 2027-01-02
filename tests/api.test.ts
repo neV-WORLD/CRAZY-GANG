@@ -105,9 +105,12 @@ describe('accès', () => {
     for (let i = 0; i < 5; i++) await new User().req('/api/login', 'POST', { nickname: 'Cible', secret: 'faux' });
     expect((await new User().req('/api/login', 'POST', { nickname: 'Cible', secret: 'secret-cible' })).status).toBe(429);
   });
-  it('CSRF et origine étrangère refusés', async () => {
-    expect((await alice.req(`/api/rooms/${general}/messages`, 'POST', { clientId: cid(), body: 'x' }, { 'x-csrf-token': 'faux' })).status).toBe(403);
-    expect((await alice.req(`/api/rooms/${general}/messages`, 'POST', { clientId: cid(), body: 'x' }, { origin: 'https://pirate.example' })).status).toBe(403);
+  it('CSRF et origine étrangère refusés, y compris sans jeton', async () => {
+    const path = `/api/rooms/${general}/messages`;
+    const body = { clientId: cid(), body: 'x' };
+    expect((await alice.req(path, 'POST', body, { 'x-csrf-token': 'faux' })).status).toBe(403);
+    expect((await alice.req(path, 'POST', body, { 'x-csrf-token': '' })).status).toBe(403);
+    expect((await alice.req(path, 'POST', body, { origin: 'https://pirate.example' })).status).toBe(403);
     expect(await socket(alice, 'https://pirate.example').closed).toBe(4003);
   });
 });
@@ -260,10 +263,23 @@ describe('révocation', () => {
     expect((await n.req('/api/invite/accept', 'POST', { token: t, secret: 'nouveau-secret' })).status).toBe(200);
     expect((await new User().req('/api/login', 'POST', { nickname: 'Bob', secret: 'secret-bob-1' })).status).toBe(401);
   });
-  it('en-têtes de sécurité et santé', async () => {
+  it('en-têtes de sécurité et absence de cache API', async () => {
     const r = await fetch(s.url + '/healthz');
     expect(r.status).toBe(200);
-    expect(r.headers.get('content-security-policy')).toContain("default-src 'self'");
+    const csp = r.headers.get('content-security-policy') || '';
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("base-uri 'none'");
+    expect(csp).not.toContain("'unsafe-eval'");
+    expect(r.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(r.headers.get('x-frame-options')).toBe('DENY');
+    expect(r.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(r.headers.get('permissions-policy')).toBe('camera=(self), geolocation=(), microphone=(self)');
+    expect(r.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+
+    const api = await fetch(s.url + '/api/status');
+    expect(api.headers.get('cache-control')).toContain('no-store');
   });
 });
 
