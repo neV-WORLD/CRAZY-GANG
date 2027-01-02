@@ -273,6 +273,18 @@ test('PWA et tailles tablette / ordinateur', async ({ page }) => {
   await page.waitForTimeout(450);
   await page.screenshot({ path: `${SHOTS}/12-accueil-ordinateur.png` });
   await general(page);
+  await expect(page.getByRole('heading', { name: /Salon général/ })).toBeVisible();
+  await send(page, 'Message conservé hors connexion');
+  await expect(page.getByText('Message conservé hors connexion')).toBeVisible();
+  await page.reload();
+  await general(page);
+  await expect(page.getByText('Message conservé hors connexion')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await page.context().setOffline(true);
+  await page.reload();
+  await general(page);
+  await expect(page.getByText('Message conservé hors connexion')).toBeVisible();
+  await page.context().setOffline(false);
   for (const [w, h, n] of [[820, 1180, 'tablette'], [1366, 850, 'ordinateur']] as const) {
     await page.setViewportSize({ width: w, height: h });
     await expect(page.getByRole('heading', { name: /Salon général/ })).toBeVisible();
