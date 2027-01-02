@@ -9,7 +9,7 @@ import { EXPRESSIONS, STICKERS } from '../shared.js';
 import { markDelivered, markRead, receiptStats, recordMessage } from '../notify.js';
 
 export const LINK = /(https?:\/\/|www\.)\S+/i;
-const MENTION = /(^|\s)@[\p{L}\p{N}_]/u;
+const MENTION = /(^|\s)@(?=\S)/u;
 
 export async function canAccess(ctx: Ctx, me: Me, roomId: string) {
   const { rows } = await ctx.db.query(
@@ -222,7 +222,9 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
          ON CONFLICT DO NOTHING`, [m.user_id, me.id, m.room_id, m.id, b.emoji]);
       if (n.rowCount) hub.toUser(m.user_id, 'notification.new', { kind: 'reaction', roomId: m.room_id, messageId: m.id, actorId: me.id });
     }
-    return publish(m.room_id, 'reaction.added', m.id);
+    const updated = await one(ctx, m.id);
+    await hub.toRoom(m.room_id, 'reaction.added', { ...updated, actorId: me.id, reactionEmoji: b.emoji });
+    return updated;
   });
   app.delete('/api/messages/:id/reactions', async (req, reply) => {
     const me = await ctx.auth(req, reply);
