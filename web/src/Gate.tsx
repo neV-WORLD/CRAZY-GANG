@@ -6,7 +6,8 @@ const DEFAULT_GROUP_NAME = 'CRΛZYメGΛNG';
 
 export default function Gate({ onDone }: { onDone: () => void }) {
   const [invite, setInvite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') || '');
-  const [mode, setMode] = useState<'login' | 'invite' | 'setup'>(invite ? 'invite' : 'login');
+  const [mode, setMode] = useState<'login' | 'invite' | 'setup' | 'request'>(invite ? 'invite' : 'login');
+  const [requestSent, setRequestSent] = useState(false);
   const [info, setInfo] = useState<{ reset: boolean; nickname: string | null }>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,6 +27,13 @@ export default function Gate({ onDone }: { onDone: () => void }) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     setError('');
+    if (mode === 'request') {
+      setBusy(true);
+      try { await api('/access-requests', 'POST', { nickname: f.nickname, contact: f.contact || '', reason: f.reason }); setRequestSent(true); setError(''); }
+      catch (err: any) { setError(err.message); }
+      finally { setBusy(false); }
+      return;
+    }
     if (mode !== 'login' && f.secret !== f.confirm) return setError('Les deux secrets ne sont pas identiques.');
     setBusy(true);
     try {
@@ -43,16 +51,18 @@ export default function Gate({ onDone }: { onDone: () => void }) {
       <h1 className="gate-wordmark"><span>{groupName}</span></h1>
       <p className="muted">One gang • One family • Crazy vibes</p>
       <form className="panel" onSubmit={submit}>
-        <h2>{mode === 'login' ? 'Accès membre' : mode === 'setup' ? 'Créer le propriétaire' : info?.reset ? `Nouveau secret pour ${info.nickname}` : 'Rejoindre le gang'}</h2>
+        <h2>{mode === 'login' ? 'Accès membre' : mode === 'setup' ? 'Créer le propriétaire' : mode === 'request' ? 'Demander un accès' : info?.reset ? `Nouveau secret pour ${info.nickname}` : 'Rejoindre le gang'}</h2>
+        {mode === 'request' && requestSent && <div className="gate-request-success" role="status"><b>Demande transmise.</b><span>L’administration examinera ta demande. Une invitation sera nécessaire pour rejoindre le Gang.</span><button type="button" className="link" onClick={() => { setMode('login'); setRequestSent(false); }}>Retour à la connexion</button></div>}
         {mode === 'setup' && <label>Code de création (OWNER_SETUP_TOKEN)<input name="token" type="password" required autoComplete="off" /></label>}
+        {mode === 'request' && !requestSent && <><label>TON PSEUDONYME<input name="nickname" required minLength={2} maxLength={24} autoComplete="nickname" /></label><label>CONTACT (FACULTATIF)<input name="contact" maxLength={100} placeholder="Un moyen de te recontacter" /></label><label>POURQUOI REJOINDRE LE GANG ?<textarea name="reason" required minLength={10} maxLength={500} rows={4} placeholder="Présente brièvement ta demande…" /></label></>}
         {mode === 'invite' && !info && <label>Lien ou code d’invitation<input value={invite} onChange={(e) => setInvite(e.target.value.replace(/^.*#invite=/, ''))} required /></label>}
-        {!(mode === 'invite' && info?.reset) && <label>Surnom<input name="nickname" required minLength={2} maxLength={48} autoComplete="username" autoCapitalize="none" /></label>}
-        <label>Secret personnel<input name="secret" type="password" required minLength={mode === 'login' ? 1 : 8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
-        {mode !== 'login' && <label>Confirme le secret<input name="confirm" type="password" required autoComplete="new-password" /></label>}
+        {mode !== 'request' && !(mode === 'invite' && info?.reset) && <label>Surnom<input name="nickname" required minLength={2} maxLength={48} autoComplete="username" autoCapitalize="none" /></label>}
+        {mode !== 'request' && <><label>Secret personnel<input name="secret" type="password" required minLength={mode === 'login' ? 1 : 8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
+        {mode !== 'login' && <label>Confirme le secret<input name="confirm" type="password" required autoComplete="new-password" /></label>}</>}
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'Vérification…' : mode === 'login' ? 'Entrer' : 'Valider'}</button>
-        {mode === 'login' && <button type="button" className="link" onClick={() => { setMode('invite'); setError(''); }}>J’ai une invitation</button>}
-        {mode === 'invite' && <button type="button" className="link" onClick={() => { setMode('login'); setError(''); }}>J’ai déjà un compte</button>}
+        {mode !== 'request' || !requestSent ? <button className="primary" disabled={busy || (mode === 'request' && requestSent)}>{busy ? 'Vérification…' : mode === 'login' ? 'Entrer' : mode === 'request' ? 'Envoyer ma demande' : 'Valider'}</button> : null}
+        {mode === 'login' && <><button type="button" className="link" onClick={() => { setMode('invite'); setError(''); }}>J’ai une invitation</button><button type="button" className="link" onClick={() => { setMode('request'); setError(''); setRequestSent(false); }}>Je souhaite rejoindre le Gang</button></>}
+        {(mode === 'invite' || mode === 'request') && <button type="button" className="link" onClick={() => { setMode('login'); setError(''); setRequestSent(false); }}>Retour à la connexion</button>}
       </form>
       <details><summary>Installer l’application</summary><InstallGuide /></details>
       <p className="muted small">Espace privé sur invitation. Sans chiffrement de bout en bout : le serveur et ses administrateurs techniques peuvent traiter les messages.</p>
