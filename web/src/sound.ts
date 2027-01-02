@@ -28,8 +28,8 @@ export function tone(cue: Cue, volume = 0.5) {
     o.connect(g).connect(ctx!.destination); o.start(at); o.stop(at + 0.16);
   });
 }
-export function play(cue: Cue, p: Prefs) {
+export function play(cue: Cue, p: Prefs, priority = false) {
   const key = CUES.find((c) => c[0] === cue)![1];
-  if (p.sound === false || p.dnd || p[key] === false || inQuietHours(p)) return;
+  if (p.sound === false || (p.dnd && !priority) || p[key] === false || (inQuietHours(p) && !priority)) return;
   tone(cue, p.volume ?? 0.5);
 }
