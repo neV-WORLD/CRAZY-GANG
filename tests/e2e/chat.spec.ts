@@ -26,6 +26,7 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   const a = boss.p, b = friend.p;
 
   await a.goto('/');
+  await expect.poll(async () => a.locator('body').evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Space Grotesk');
   await expect(a.getByRole('heading', { name: 'Créer le propriétaire' })).toBeVisible();
   await a.screenshot({ path: `${SHOTS}/1-acces.png` });
   await a.getByLabel('Code de création').fill(SETUP);
