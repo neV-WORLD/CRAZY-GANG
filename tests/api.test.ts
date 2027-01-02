@@ -480,6 +480,7 @@ describe('expérience communautaire', () => {
     expect(global.rows[0].global_background_attachment_id).toBe(attachmentId);
     const room = await s.db.query('SELECT background_attachment_id FROM room_appearance WHERE room_id=$1', [general]);
     expect(room.rows[0].background_attachment_id).toBe(attachmentId);
+    expect((await alice.req(`/api/files/${attachmentId}`)).status).toBe(302);
 
     const sources = await owner.req('/api/admin/news-sources');
     expect(sources.status).toBe(200);
