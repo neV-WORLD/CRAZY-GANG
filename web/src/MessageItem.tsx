@@ -66,12 +66,12 @@ function Status({ m, isDm, onInfo }: { m: Message; isDm: boolean; onInfo: () => 
   );
 }
 type Props = {
-  m: Message; me: Me; boot: Boot; online: boolean; hidden: boolean; isDm: boolean; fresh: boolean; focused: boolean; onInfo: () => void;
+  m: Message; me: Me; boot: Boot; online: boolean; hidden: boolean; isDm: boolean; fresh: boolean; focused: boolean; atmosphere: string; onInfo: () => void;
   onReply: () => void; onDm: () => void; onProfile: () => void; onChange: (m: Message) => void; onError: (e: unknown) => void;
 };
 type MessageGesture = { pointerId: number; startX: number; startY: number; moved: boolean; held: boolean; timer: number };
 
-export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, focused, onInfo, onReply, onDm, onProfile, onChange, onError }: Props) {
+export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, focused, atmosphere, onInfo, onReply, onDm, onProfile, onChange, onError }: Props) {
   const [menu, setMenu] = useState(false);
   const [all, setAll] = useState(false);
   const [edit, setEdit] = useState<string | null>(null);
@@ -157,7 +157,7 @@ export default function MessageItem({ m, me, boot, online, hidden, isDm, fresh, 
       onPointerCancel={pointerCancel}
       onContextMenu={(e) => { if ((e.target as HTMLElement).closest('.bubble')) e.preventDefault(); }}
     >
-      <button className="plain" onClick={onProfile} aria-label={`Voir le profil de ${who?.nickname || 'ce membre'}`}><Avatar m={who} expression={m.expression} online={online} /></button>
+      <button className="plain" onClick={onProfile} aria-label={`Voir le profil de ${who?.nickname || 'ce membre'}`}><Avatar m={who} expression={m.expression} atmosphere={atmosphere} online={online} /></button>
       <div className="bubble">
         {swipeX > 28 && <span className="reply-swipe-hint" aria-hidden="true">↩ Répondre</span>}
         {quickReactions && can.react && !m.deleted_at && (
