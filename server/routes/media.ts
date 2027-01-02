@@ -34,7 +34,7 @@ export function mediaRoutes(app: FastifyInstance, ctx: Ctx) {
     limit(`upload:${me.id}`, 60, 600_000);
     const b = parse(z.object({
       filename: z.string().min(1).max(180).regex(/^[^\\/\x00-\x1f]+$/), size: z.number().int().positive(),
-      purpose: z.enum(['message', 'avatar', 'sticker']).default('message'), roomId: uuid.optional(), voice: z.boolean().default(false),
+      purpose: z.enum(['message', 'avatar', 'sticker', 'background']).default('message'), roomId: uuid.optional(), voice: z.boolean().default(false),
     }), req.body);
     const t = declare(b.filename, b.voice);
     if (!t) return fail(415, "Ce type de fichier n'est pas accepté.");
@@ -45,8 +45,9 @@ export function mediaRoutes(app: FastifyInstance, ctx: Ctx) {
       await allow(me, t.category, t.ext);
     } else {
       if (!['image', 'gif'].includes(t.category)) fail(415, 'Une image est attendue.');
-      if (b.size > 2e6) fail(413, '2 Mo maximum pour un avatar ou un sticker.');
-      if (b.purpose === 'sticker') need(me, 'manage_rooms');
+      const maxImageSize = b.purpose === 'background' ? 8e6 : 2e6;
+      if (b.size > maxImageSize) fail(413, `Maximum ${maxImageSize / 1e6} Mo pour cette image.`);
+      if (b.purpose === 'sticker' || b.purpose === 'background') need(me, 'manage_rooms');
     }
     // Envois abandonnés depuis plus de 24 h : libère le quota.
     for (const old of (await db.query(`SELECT * FROM attachments WHERE (status='uploading' OR (status='ready' AND message_id IS NULL AND purpose='message'))
@@ -93,6 +94,7 @@ export function mediaRoutes(app: FastifyInstance, ctx: Ctx) {
     const s = storage();
     const a = await mine(me, id(req));
     if (a.purpose === 'message') { await canAccess(ctx, me, a.room_id); await allow(me, a.category, a.object_key.split('.').pop()!); }
+    if (a.purpose === 'background') need(me, 'manage_rooms');
     const parts = await s.parts(a.object_key, a.upload_id);
     const total = parts.reduce((n, p) => n + p.size, 0);
     if (total > a.size) { await discard(a); fail(413, 'Taille réelle supérieure à la taille annoncée.'); }
@@ -108,6 +110,7 @@ export function mediaRoutes(app: FastifyInstance, ctx: Ctx) {
     }
     await db.query(`UPDATE attachments SET status='ready' WHERE id=$1`, [a.id]);
     if (a.purpose === 'sticker') { await ctx.audit(me.id, 'sticker.add', a.id); hub.broadcast('room.updated', {}); }
+    if (a.purpose === 'background') await ctx.audit(me.id, 'background.upload', a.id);
     hub.toUser(me.id, 'attachment.ready', { id: a.id });
     return { id: a.id, category: a.category, filename: a.filename, mime: a.mime, size: a.size };
   });
