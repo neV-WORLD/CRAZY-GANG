@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS community_posts(
   updated_at timestamptz NOT NULL DEFAULT now(),
   cancelled_at timestamptz,
   pinned_at timestamptz,
+  reminder_sent_at timestamptz,
   CHECK(kind <> 'event' OR starts_at IS NOT NULL),
   CHECK(length(location) <= 160)
 );
@@ -111,7 +112,12 @@ CREATE TABLE IF NOT EXISTS news_items(
 );
 CREATE INDEX IF NOT EXISTS news_items_recent ON news_items(published_at DESC NULLS LAST, fetched_at DESC);
 
--- Existing members keep the already-enabled in-app notification defaults explicitly.
+-- New accounts inherit in-app notification defaults; push remains opt-in and requires browser permission.
+ALTER TABLE users ALTER COLUMN prefs SET DEFAULT '{"notify":true,"sound":true,"presence":true,"readReceipts":true,"push":false}'::jsonb;
 UPDATE users
-   SET prefs = prefs || '{"notify":true,"sound":true,"presence":true,"readReceipts":true}'::jsonb
- WHERE NOT (prefs ? 'notify') OR NOT (prefs ? 'sound');
+   SET prefs =
+     prefs || CASE WHEN prefs ? 'notify' THEN '{}'::jsonb ELSE '{"notify":true}'::jsonb END
+           || CASE WHEN prefs ? 'sound' THEN '{}'::jsonb ELSE '{"sound":true}'::jsonb END
+           || CASE WHEN prefs ? 'presence' THEN '{}'::jsonb ELSE '{"presence":true}'::jsonb END
+           || CASE WHEN prefs ? 'readReceipts' THEN '{}'::jsonb ELSE '{"readReceipts":true}'::jsonb END
+ WHERE true;
