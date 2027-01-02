@@ -38,6 +38,7 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
   const [sessions, setSessions] = useState<any[]>([]);
   const [nickname, setNickname] = useState(me.nickname);
   const [status, setStatus] = useState(me.status || '');
+  const [bio, setBio] = useState(me.bio || '');
   const [color, setColor] = useState(me.color || '#35e0ff');
   const [previewUrl, setPreviewUrl] = useState('');
   const [avatarId, setAvatarId] = useState(me.avatar);
@@ -97,7 +98,7 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
   async function profile(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setProfileBusy(true);
-    await save({ nickname, status, color }, 'Ton profil a été mis à jour.');
+    await save({ nickname, status, bio, color }, 'Ton profil a été mis à jour.');
     setProfileBusy(false);
   }
 
@@ -199,6 +200,7 @@ export default function Settings({ me, reload, onClose, onLogout, onInstall }: {
               <p className="profile-nickname-hint">Lettres, symboles, caractères japonais et emoji acceptés · 24 caractères maximum.</p>
               {!canChangeNickname && <p className="profile-field-hint">Le changement de surnom est actuellement désactivé par l’administration.</p>}
               <label>TON STATUT<input aria-label="Statut" name="status" value={status} onChange={(e) => setStatus(e.target.value)} maxLength={80} placeholder="Ex. : Disponible pour discuter…" /></label>
+              <label>À PROPOS DE TOI<textarea aria-label="À propos de toi" name="bio" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={280} rows={3} placeholder="Présente-toi en quelques mots…" /></label>
               <div className="profile-color-field">
                 <label htmlFor="profile-color">COULEUR DE TON IDENTITÉ</label>
                 <div><input id="profile-color" name="color" type="color" value={color} onChange={(e) => setColor(e.target.value)} /><span><b>{color.toUpperCase()}</b><small>Accent personnel · aperçu en direct</small></span><i style={{ background: color }} /></div>
