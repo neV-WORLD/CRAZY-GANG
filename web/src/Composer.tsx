@@ -28,6 +28,8 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
   const [tray, setTray] = useState<'' | 'emoji' | 'stickers' | 'expr'>('');
   const [expression, setExpression] = useState(me.prefs.expression || '');
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [mentionDraft, setMentionDraft] = useState<{ start: number; end: number; query: string } | null>(null);
+  const [mentionCursor, setMentionCursor] = useState(0);
   const [recording, setRecording] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -42,6 +44,33 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
     requestAnimationFrame(() => el?.setSelectionRange(at + emoji.length, at + emoji.length));
   }
   const change = (v: string) => { setText(v); safeSet(draftKey, v); onTyping(); };
+  const normalizeMention = (value: string) => value.normalize('NFKC').toLocaleLowerCase('fr');
+  function findMention(v: string, cursor: number) {
+    const at = v.lastIndexOf('@', Math.max(0, cursor - 1));
+    if (at < 0 || (at > 0 && !/[\s([{]/u.test(v[at - 1]))) return null;
+    const query = v.slice(at + 1, cursor);
+    if (/[\\r\\n@]/u.test(query)) return null;
+    if (query.endsWith(' ') && boot.members.some((m) => normalizeMention(m.nickname) === normalizeMention(query.trim()))) return null;
+    return { start: at, end: cursor, query };
+  }
+  const mentionMatches = me.permissions.mention && mentionDraft
+    ? boot.members.filter((m) => normalizeMention(m.nickname).includes(normalizeMention(mentionDraft.query)))
+        .sort((a, b) => {
+          const q = normalizeMention(mentionDraft.query);
+          return Number(!normalizeMention(a.nickname).startsWith(q)) - Number(!normalizeMention(b.nickname).startsWith(q))
+            || a.nickname.localeCompare(b.nickname, 'fr');
+        }).slice(0, 7)
+    : [];
+  function chooseMention(nickname: string) {
+    if (!mentionDraft) return;
+    const token = '@' + nickname + ' ';
+    const next = text.slice(0, mentionDraft.start) + token + text.slice(mentionDraft.end);
+    const cursor = mentionDraft.start + token.length;
+    change(next);
+    setMentionDraft(null);
+    setMentionCursor(0);
+    requestAnimationFrame(() => { area.current?.focus(); area.current?.setSelectionRange(cursor, cursor); });
+  }
   const patch = (key: string, p: Partial<Job>) => setJobs((l) => l.map((j) => (j.key === key ? { ...j, ...p } : j)));
 
   function run(job: Job) {
@@ -88,7 +117,7 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
     if (!sticker && jobs.length > ready.length) return onError(new Error('Attends la fin de l’envoi des fichiers, ou retire-les.'));
     if (!sticker && !text.trim() && !ready.length) return;
     onSend({ roomId, clientId: clientId(), body: sticker ? '' : text.trim(), sticker, expression: expression || undefined, replyTo: reply?.id, attachments: sticker ? [] : ready.map((j) => j.done!.id) });
-    if (!sticker) { setText(''); safeSet(draftKey, ''); setJobs([]); }
+    if (!sticker) { setText(''); safeSet(draftKey, ''); setJobs([]); setMentionDraft(null); }
     setTray('');
   }
   const remove = (j: Job) => { j.abort.abort(); if (j.done) api(`/uploads/${j.done.id}`, 'DELETE').catch(() => {}); setJobs((l) => l.filter((x) => x.key !== j.key)); };
@@ -118,6 +147,21 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
         <button className={!expression ? 'on' : ''} onClick={() => { setExpression(''); setTray(''); }}>Aucune</button>
         {Object.keys(EXPRESSIONS).map((k) => <button key={k} className={expression === k ? 'on' : ''} onClick={() => { setExpression(k); setTray(''); }} title={k.replace('_', ' ')} aria-label={`Expression ${k.replace('_', ' ')}`}><Avatar m={boot.members.find((m) => m.id === me.id)} expression={k} /></button>)}
       </div>}
+      {mentionMatches.length > 0 && mentionDraft && (
+        <div className="mention-suggestions" role="listbox" aria-label="Suggestions de membres">
+          <div className="mention-suggestions-head"><span>MENTIONNER UN MEMBRE</span><small>{mentionMatches.length} résultat{mentionMatches.length > 1 ? 's' : ''}</small></div>
+          {mentionMatches.map((member, index) => (
+            <button key={member.id} type="button" role="option" aria-selected={index === mentionCursor}
+              data-testid="mention-suggestion" onPointerDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setMentionCursor(index)} onClick={() => chooseMention(member.nickname)}>
+              <Avatar m={member} size={32} />
+              <span><b>@{member.nickname}</b><small>{member.id === me.id ? 'C’est toi' : 'Membre du gang'}</small></span>
+              <kbd>{index === mentionCursor ? '↵' : '·'}</kbd>
+            </button>
+          ))}
+          <p>Flèches pour choisir · Entrée pour mentionner</p>
+        </div>
+      )}
       <form onSubmit={(e) => { e.preventDefault(); send(); }}>
         <input ref={picker} type="file" multiple hidden data-testid="file" onChange={(e) => pick(e.target.files)}
           accept=".jpg,.jpeg,.png,.webp,.heic,.gif,.mp4,.webm,.mov,.mp3,.m4a,.ogg,.wav,.pdf,.docx,.xlsx,.pptx,.txt" />
@@ -125,7 +169,15 @@ export default function Composer({ roomId, me, boot, reply, cancelReply, onSend,
         <button type="button" onClick={() => setTray(tray === 'emoji' || tray === 'stickers' ? '' : 'emoji')} aria-label="Emojis et stickers"><Smile /></button>
         <button type="button" onClick={() => setTray(tray === 'expr' ? '' : 'expr')} aria-label="Expression de l’avatar">{expr(expression) || <Drama />}</button>
         <textarea ref={area} rows={1} value={text} disabled={!p.send_text} maxLength={4000} placeholder={p.send_text ? 'Ton message…' : 'Envoi de texte désactivé'} aria-label="Message"
-          onChange={(e) => change(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); send(); } }} />
+          onChange={(e) => { change(e.target.value); setMentionDraft(findMention(e.target.value, e.target.selectionStart)); setMentionCursor(0); }}
+          onClick={(e) => { setMentionDraft(findMention(e.currentTarget.value, e.currentTarget.selectionStart)); setMentionCursor(0); }}
+          onKeyDown={(e) => {
+            if (mentionMatches.length && e.key === 'ArrowDown') { e.preventDefault(); setMentionCursor((n) => (n + 1) % mentionMatches.length); return; }
+            if (mentionMatches.length && e.key === 'ArrowUp') { e.preventDefault(); setMentionCursor((n) => (n - 1 + mentionMatches.length) % mentionMatches.length); return; }
+            if (mentionMatches.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); chooseMention(mentionMatches[mentionCursor]?.nickname || mentionMatches[0].nickname); return; }
+            if (e.key === 'Escape' && mentionDraft) { e.preventDefault(); setMentionDraft(null); return; }
+            if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); send(); }
+          }} />
         {!text.trim() && !jobs.length && me.limits.media && p.send_voice
           ? <button type="button" className={'primary' + (recording ? ' rec' : '')} onClick={voice} aria-label={recording ? 'Terminer la note vocale' : 'Note vocale'}>{recording ? <Square /> : <Mic />}</button>
           : <button className="primary" aria-label="Envoyer"><ArrowUp /></button>}
