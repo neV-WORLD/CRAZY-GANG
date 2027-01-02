@@ -206,6 +206,15 @@ describe('permissions et administration', () => {
 });
 
 describe('médias', () => {
+  it('associe une photo de profil uniquement au membre qui l’a téléversée', async () => {
+    const avatar = await sendFile(alice, 'avatar.png', PNG, general, { purpose: 'avatar' });
+    expect(avatar.status).toBe(200);
+    expect((await alice.req('/api/me', 'PATCH', { avatar: avatar.body.id })).status).toBe(200);
+    expect((await alice.req('/api/me')).body.avatar).toBe(avatar.body.id);
+    expect((await bob.req('/api/me', 'PATCH', { avatar: avatar.body.id })).status).toBe(400);
+    expect((await alice.req('/api/me', 'PATCH', { avatar: null })).status).toBe(200);
+    expect((await alice.req('/api/me')).body.avatar).toBeNull();
+  });
   it('envoie, attache et télécharge ; DM protégé', async () => {
     const up = await sendFile(alice, 'photo.png', PNG, dm);
     expect(up.status).toBe(200);
