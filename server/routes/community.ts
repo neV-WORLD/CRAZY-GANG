@@ -45,7 +45,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     const roomId = post.roomId || await generalRoom();
     const text = post.kind === 'event' ? `Nouvel événement : ${post.title}` : `Nouvelle annonce : ${post.title}`;
     if (roomId) await hub.push(roomId, SYSTEM_ACTOR_ID, text);
-    hub.broadcast('community.published', { id: post.id, kind: post.kind, text });
+    hub.broadcast('community.published', { id: post.id, kind: post.kind, text, roomId: roomId || null });
   };
 
   // A request is deliberately not an account: approval still requires a single-use invitation.
@@ -450,7 +450,7 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
       const text = `Rappel : « ${event.title} » commence dans moins de 30 minutes.`;
       const roomId = event.roomId || await generalRoom();
       if (roomId) await hub.push(roomId, SYSTEM_ACTOR_ID, text);
-      hub.broadcast('community.reminder', { id: event.id, text, startsAt: event.startsAt });
+      hub.broadcast('community.reminder', { id: event.id, text, startsAt: event.startsAt, roomId: roomId || null });
     }
   }
   if (process.env.NODE_ENV !== 'test') {
