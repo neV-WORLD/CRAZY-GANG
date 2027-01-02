@@ -60,12 +60,12 @@ export function callRoutes(app: FastifyInstance, ctx: Ctx) {
     if (existing.rowCount) fail(409, 'Un appel est déjà en cours dans cette conversation.');
 
     const callRoomName = `crazy-gang-${randomUUID().replaceAll('-', '')}`;
+    const media = accessToken(ctx, me, callRoomName);
     const created = await ctx.db.query(
       `INSERT INTO calls(room_id,call_room_name,kind,created_by,status,expires_at)
        VALUES($1,$2,$3,$4,'active',now()+interval '2 hours')
        RETURNING id,created_at`, [roomId, callRoomName, body.kind, me.id]);
     const callId = created.rows[0].id as string;
-    const media = accessToken(ctx, me, callRoomName);
 
     await ctx.hub.toRoom(roomId, 'call.incoming', {
       callId, roomId, kind: body.kind, callerId: me.id, callerName: me.nickname,
