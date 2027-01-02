@@ -216,3 +216,26 @@ input[type=range]{padding:0}input[type=time]{width:auto!important;flex:none!impo
 .quick-reactions .quick-reaction-close{flex-basis:27px;width:27px;height:27px;margin-left:2px;border:1px solid var(--line);font-size:17px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.msg{transition:none}}
 
+
+
+/* CRAZY GANG — typographie globale immersive */
+:root{
+  --font-sans:"Space Grotesk",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+body{font-family:var(--font-sans)}
+button,input,textarea,select{font-family:inherit}
+.bubble time,
+.hero-kicker,
+.portal-open,
+.hero-stats b,
+.hero-stats small,
+.status,
+.typing,
+.typing-indicator,
+.badge,
+.offline,
+.job,
+.line small{
+  font-family:var(--font-mono);
+}
