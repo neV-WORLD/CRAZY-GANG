@@ -66,7 +66,7 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
          FROM users u JOIN group_memberships m ON m.user_id=u.id WHERE m.status<>'removed' ORDER BY lower(u.nickname)`)).rows;
     const rooms = (await db.query(
       `SELECT r.id,r.kind,r.name,r.emoji,r.parent_room_id AS "parentId",
-         ra.background_attachment_id AS "backgroundId",
+         ra.background_attachment_id AS "backgroundId",ra.background_position AS "backgroundPosition",ra.background_size AS "backgroundSize",
          (SELECT user_id FROM room_members x WHERE x.room_id=r.id AND x.user_id<>$1 LIMIT 1) AS peer,
          (SELECT count(*)::int FROM messages g WHERE g.room_id=r.id AND g.user_id<>$1 AND g.deleted_at IS NULL
             AND g.seq > coalesce((SELECT last_seq FROM message_reads WHERE room_id=r.id AND user_id=$1),0)) AS unread,
@@ -77,7 +77,7 @@ export function chatRoutes(app: FastifyInstance, ctx: Ctx) {
           OR (r.kind='dm' AND EXISTS(SELECT 1 FROM room_members x WHERE x.room_id=r.id AND x.user_id=$1)))
        ORDER BY (r.kind='general') DESC, r.kind DESC, r.parent_room_id NULLS FIRST, r.sort_order, r.created_at, r.name`, [me.id])).rows;
     const levels = (await db.query('SELECT room_id, level FROM room_prefs WHERE user_id=$1', [me.id])).rows;
-    const appearance = (await db.query('SELECT global_background_attachment_id AS "globalBackgroundId" FROM app_appearance WHERE singleton=true')).rows[0] || { globalBackgroundId: null };
+    const appearance = (await db.query('SELECT global_background_attachment_id AS "globalBackgroundId",background_position AS "globalBackgroundPosition",background_size AS "globalBackgroundSize" FROM app_appearance WHERE singleton=true')).rows[0] || { globalBackgroundId: null, globalBackgroundPosition: 'center', globalBackgroundSize: 'cover' };
     for (const r of rooms) r.level = levels.find((l) => l.room_id === r.id)?.level || 'all';
     await markDelivered(db, hub, me.id);
     const blocks = (await db.query('SELECT blocked_id AS id, kind FROM blocked_users WHERE user_id=$1', [me.id])).rows;
