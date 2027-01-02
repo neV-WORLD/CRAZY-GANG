@@ -167,7 +167,9 @@ export default function Chat({ me, reload, onLogout }: { me: Me; reload: () => v
           if (mine) return;
           ws.send(JSON.stringify({ type: 'delivered', roomId: data.room_id }));
           const p = meRef.current.prefs;
-          const forMe = data.quote?.userId === me.id || data.body.toLowerCase().includes('@' + meRef.current.nickname.toLowerCase());
+          const bodyFolded = data.body.normalize('NFKC').toLocaleLowerCase('fr');
+          const ownMention = '@' + meRef.current.nickname.normalize('NFKC').toLocaleLowerCase('fr');
+          const forMe = data.quote?.userId === me.id || bodyFolded.includes(ownMention);
           const level = room?.level || 'all';
           const priority = !!room && room.kind !== 'dm' && p.priorityGroupNotifications === true;
           if (bootRef.current?.blocks.some((b) => b.id === data.user_id)) return;
