@@ -20,7 +20,7 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
     .map((match) => {
       try { return new URL(match[1], location.origin); } catch { return null; }
     })
-    .filter((url) => url && url.origin === location.origin && url.pathname.startsWith('/assets/') && /\\.(?:js|css)$/i.test(url.pathname))
+    .filter((url) => url && url.origin === location.origin && url.pathname.startsWith('/assets/') && /\.(?:js|css)$/i.test(url.pathname))
     .map((url) => url.href);
   await Promise.all([...new Set(assets)].map(async (url) => {
     try {
