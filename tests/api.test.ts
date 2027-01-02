@@ -105,6 +105,17 @@ describe('accès', () => {
     for (let i = 0; i < 5; i++) await new User().req('/api/login', 'POST', { nickname: 'Cible', secret: 'faux' });
     expect((await new User().req('/api/login', 'POST', { nickname: 'Cible', secret: 'secret-cible' })).status).toBe(429);
   });
+  it('cookie de session : HttpOnly, SameSite strict, chemin racine et durée bornée', async () => {
+    const user = new User();
+    const response = await user.req('/api/login', 'POST', { nickname: 'Alice', secret: 'secret-alice' });
+    expect(response.status).toBe(200);
+    const cookie = response.headers.get('set-cookie') || '';
+    expect(cookie).toMatch(/^cg=/);
+    expect(cookie).toContain('Path=/');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Strict');
+    expect(cookie).toContain('Max-Age=2592000');
+  });
   it('CSRF et origine étrangère refusés', async () => {
     expect((await alice.req(`/api/rooms/${general}/messages`, 'POST', { clientId: cid(), body: 'x' }, { 'x-csrf-token': 'faux' })).status).toBe(403);
     expect((await alice.req(`/api/rooms/${general}/messages`, 'POST', { clientId: cid(), body: 'x' }, { origin: 'https://pirate.example' })).status).toBe(403);
