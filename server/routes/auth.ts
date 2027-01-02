@@ -138,6 +138,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
         dataSaver: z.boolean(), compress: z.boolean(), reduceMotion: z.boolean(), expression: z.string().max(20),
         readReceipts: z.boolean(), hidePreview: z.boolean(), dnd: z.boolean(), soundOpenRoom: z.boolean(),
         soundDm: z.boolean(), soundRoom: z.boolean(), soundMention: z.boolean(), soundActivity: z.boolean(),
+        priorityGroupNotifications: z.boolean(),
         volume: z.number().min(0).max(1), quietStart: z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/), quietEnd: z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/),
       }).partial().optional(),
     }).strict(), req.body);
