@@ -246,6 +246,11 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
       if (!image) fail(400, 'Visuel indisponible.');
     }
     const publishAt = b.publishAt || new Date().toISOString();
+    if (b.kind === 'event') {
+      const startsAt = Date.parse(b.startsAt!);
+      if (startsAt <= Date.now()) fail(400, 'La date de l’événement doit être dans le futur.');
+      if (Date.parse(publishAt) >= startsAt) fail(400, 'La publication doit précéder le début de l’événement.');
+    }
     const created = (await db.query(
       `INSERT INTO community_posts(kind,title,body,room_id,image_attachment_id,starts_at,location,publish_at,published_at,created_by)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $8::timestamptz<=now() THEN now() END,$9)
@@ -293,6 +298,17 @@ export function communityRoutes(app: FastifyInstance, ctx: Ctx) {
     if (b.roomId) {
       const room = (await db.query(`SELECT id FROM rooms WHERE id=$1 AND kind<>'dm' AND enabled=true`, [b.roomId])).rows[0];
       if (!room) fail(400, 'Salon de destination indisponible.');
+    }
+    if (b.startsAt !== undefined && b.startsAt !== null && Date.parse(b.startsAt) <= Date.now()) {
+      fail(400, 'La nouvelle date de l’événement doit être dans le futur.');
+    }
+    if (b.publishAt !== undefined) {
+      const current = (await db.query('SELECT kind,starts_at AS "startsAt" FROM community_posts WHERE id=$1 AND cancelled_at IS NULL', [postId])).rows[0];
+      if (!current) fail(404, 'Publication introuvable.');
+      const startsAt = b.startsAt === undefined ? current.startsAt : b.startsAt;
+      if (current.kind === 'event' && startsAt && Date.parse(b.publishAt) >= new Date(startsAt).getTime()) {
+        fail(400, 'La publication doit précéder le début de l’événement.');
+      }
     }
     const changed = (await db.query(
       `UPDATE community_posts SET
