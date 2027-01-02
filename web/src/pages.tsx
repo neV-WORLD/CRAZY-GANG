@@ -1,4 +1,4 @@
-import { ChevronRight, Paperclip, Pin } from 'lucide-react';
+import { ChevronRight, MessageCircle, Paperclip, Pin } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { Avatar, Modal, size } from './ui';
@@ -24,7 +24,7 @@ export function ActivityRow({ a, boot, title, open }: Common & { a: Activity }) 
   );
 }
 
-export function Home({ me, boot, online, activity, title, open, go, invite, dm }: Common & { me: Me; online: string[]; activity: Activity[]; go: (s: 'messages' | 'explore' | 'activity') => void; invite: () => void; dm: (id: string) => void }) {
+export function Home({ me, boot, online, activity, title, open, go, invite, dm, onProfile }: Common & { me: Me; online: string[]; activity: Activity[]; go: (s: 'messages' | 'explore' | 'activity') => void; invite: () => void; dm: (id: string) => void; onProfile: (id: string) => void }) {
   const unread = boot.rooms.filter((r) => r.unread > 0);
   const others = boot.members.filter((m) => m.id !== me.id && online.includes(m.id) && !boot.blocks.some((b) => b.id === m.id));
   const portals = boot.rooms.filter((r) => r.kind !== 'dm').sort((a, b) => {
@@ -85,7 +85,7 @@ export function Home({ me, boot, online, activity, title, open, go, invite, dm }
           <p className="lobby-intro">{others.length ? 'Ces membres sont disponibles dans le QG.' : 'Le QG est calme pour le moment.'}</p>
           <div className="presence-list">
             {others.slice(0, 8).map((m) => (
-              <button key={m.id} className="presence-card" onClick={() => dm(m.id)} aria-label={`Écrire à ${m.nickname}`}>
+              <button key={m.id} className="presence-card" onClick={() => onProfile(m.id)} aria-label={`Écrire à ${m.nickname}`}>
                 <Avatar m={m} online size={42} />
                 <span className="grow"><b>{m.nickname}</b><small>{m.status || 'En ligne maintenant'}</small></span>
                 <span className="presence-arrow" aria-hidden="true"><ChevronRight /></span>
@@ -125,7 +125,7 @@ export function ActivityPage({ items, unread, boot, title, open }: Common & { it
   );
 }
 
-export function Explore({ me, boot, online, title, open, dm }: Common & { me: Me; online: string[]; dm: (id: string) => void }) {
+export function Explore({ me, boot, online, title, open, dm, onProfile }: Common & { me: Me; online: string[]; dm: (id: string) => void; onProfile: (id: string) => void }) {
   const [q, setQ] = useState('');
   const [found, setFound] = useState<any[] | null>(null);
   const [error, setError] = useState('');
@@ -144,9 +144,12 @@ export function Explore({ me, boot, online, title, open, dm }: Common & { me: Me
       <h3>Membres · {people.length}</h3>
       <div className="people">
         {people.map((m) => (
-          <button key={m.id} className="card person" onClick={() => dm(m.id)} aria-label={`Message privé à ${m.nickname}`}>
-            <Avatar m={m} online={online.includes(m.id)} size={46} /><span className="grow"><b>{m.nickname}</b><small>{m.status || (m.role === 'member' ? 'Membre' : m.role === 'owner' ? 'Propriétaire' : 'Admin')}</small></span>
-          </button>
+          <div key={m.id} className="card person">
+            <button type="button" className="person-profile" onClick={() => onProfile(m.id)} aria-label={`Consulter le profil de ${m.nickname}`}>
+              <Avatar m={m} online={online.includes(m.id)} size={46} /><span className="grow"><b>{m.nickname}</b><small>{m.status || (m.role === 'member' ? 'Membre' : m.role === 'owner' ? 'Propriétaire' : 'Admin')}</small></span>
+            </button>
+            <button type="button" className="person-message" onClick={() => dm(m.id)} aria-label={`Écrire à ${m.nickname}`}><MessageCircle /></button>
+          </div>
         ))}
       </div>
       {!people.length && <p className="empty">Aucun membre {q ? 'trouvé' : 'à part toi'}.</p>}
