@@ -71,6 +71,11 @@ test('parcours complet à deux membres sur téléphone', async ({ browser }) => 
   await b.getByRole('button', { name: 'Consulter le profil de Boss' }).click();
   await expect(b.getByRole('dialog', { name: 'Profil du membre' })).toBeVisible();
   await expect(b.getByRole('heading', { name: 'Boss' })).toBeVisible();
+  for (const wait of [1200, 2000]) { await b.waitForTimeout(wait); console.log('DIAG ' + await b.evaluate(() => {
+    const btn = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Envoyer un message')!, r = btn.getBoundingClientRect(), m = btn.closest('section')!;
+    const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return JSON.stringify({ btn: [r.x, r.y, r.width, r.height], hit: e?.tagName + '.' + e?.className, win: [innerWidth, innerHeight, visualViewport!.width, visualViewport!.height, visualViewport!.scale, visualViewport!.offsetTop], doc: [document.documentElement.scrollWidth, document.documentElement.scrollHeight, scrollY], modal: [m.getBoundingClientRect().y, m.getBoundingClientRect().height, m.scrollTop, m.scrollHeight], anims: document.getAnimations().map((a: any) => (a.animationName || a.transitionProperty) + '@' + (a.effect?.target?.className || a.effect?.target?.tagName)) });
+  })); }
   await b.getByRole('button', { name: 'Envoyer un message' }).click();
   await expect(b.getByRole('heading', { name: 'Boss' })).toBeVisible();
   await back(b);
